@@ -286,7 +286,19 @@
     <div class="grid-2" id="boxesGrid"></div>
   </section>
 
-  <!-- 3. REGISTRE VISUAL D'ENTRADES I SORTIDES + REGISTRE TÈCNIC -->
+  <!-- 3. CODIS I CLAUERS ACTIUS -->
+  <section class="card">
+    <div class="card-title">
+      <span data-i18n="activePinsTitle">Codis i clauers actius</span>
+      <div style="display:flex; gap:6px;">
+        <button class="btn-ghost btn-sm" onclick="activarPortalWiFi()">📶 Wi-Fi</button>
+        <button class="btn-ghost btn-sm" onclick="syncListaConESP32()" data-i18n="btnForceSync">↻ Reenviar</button>
+      </div>
+    </div>
+    <div id="pinsList"></div>
+  </section>
+
+  <!-- 4. REGISTRE VISUAL D'ENTRADES I SORTIDES + REGISTRE TÈCNIC -->
   <section class="card">
     <div class="card-title">
       <span data-i18n="liveEvents">Control d'entrades i sortides</span>
@@ -298,18 +310,6 @@
     </div>
     <div id="ioList" class="log-list"></div>
     <div id="logList" class="log-list" style="display:none;"></div>
-  </section>
-
-  <!-- 4. CODIS I CLAUERS ACTIUS -->
-  <section class="card">
-    <div class="card-title">
-      <span data-i18n="activePinsTitle">Codis i clauers actius</span>
-      <div style="display:flex; gap:6px;">
-        <button class="btn-ghost btn-sm" onclick="activarPortalWiFi()">📶 Wi-Fi</button>
-        <button class="btn-ghost btn-sm" onclick="syncListaConESP32()" data-i18n="btnForceSync">↻ Reenviar</button>
-      </div>
-    </div>
-    <div id="pinsList"></div>
   </section>
 
 </div>
