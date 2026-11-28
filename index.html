@@ -69,7 +69,7 @@
     .container { max-width: 680px; margin: 0 auto; padding: 14px; display: flex; flex-direction: column; gap: 16px; }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; box-shadow: 0 4px 14px rgba(0,0,0,0.25); }
     .card-title { font-size: 0.9rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
     button {
       border: none; border-radius: 10px; padding: 12px 14px; font-size: 0.9rem; font-weight: 600;
       cursor: pointer; transition: transform 0.08s; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -82,9 +82,9 @@
     .btn-warning { background: var(--warning); color: #451a03; }
     .btn-ghost { background: var(--card-alt); color: var(--text); border: 1px solid var(--border); }
     .btn-wa { background: var(--whatsapp); color: #052e16; font-weight: 700; }
-    .btn-sm { padding: 9px 10px; font-size: 0.82rem; border-radius: 8px; }
+    .btn-sm { padding: 9px 8px; font-size: 0.8rem; border-radius: 8px; }
 
-    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    .form-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-bottom: 10px; }
     label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
     select, input {
       width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
@@ -101,27 +101,32 @@
     }
     .day-btn.active { background: var(--primary); color: #fff; border-color: #60a5fa; }
 
-    /* Targetes de Box / Gimnàs (2 per fila) */
+    /* Targetes de Box / Gimnàs (2 per fila, sense desbordament) */
     .box-item {
+      min-width: 0; overflow: hidden;
       background: var(--card-alt); border: 1px solid var(--border); border-radius: 12px;
-      padding: 12px; display: flex; flex-direction: column; gap: 8px; transition: 0.25s;
+      padding: 11px; display: flex; flex-direction: column; gap: 8px; transition: 0.25s;
     }
     .box-item.occupied { border-color: var(--warning); background: rgba(245, 158, 11, 0.12); }
     .box-item.inside { border-color: var(--success); background: rgba(16, 185, 129, 0.14); }
     .box-item.locked { border-color: var(--danger); background: rgba(239, 68, 68, 0.12); }
-    .box-head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 0.95rem; gap: 6px; }
+    .box-head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 0.92rem; gap: 4px; }
     .box-info {
+      min-width: 0; overflow: hidden;
       background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(51, 65, 85, 0.7);
-      border-radius: 8px; padding: 7px 8px; font-size: 0.76rem; color: var(--muted);
+      border-radius: 8px; padding: 7px 8px; font-size: 0.75rem; color: var(--muted);
       display: flex; flex-direction: column; gap: 4px; min-height: 46px; justify-content: center;
     }
-    .box-info-pin { color: #f8fafc; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .box-info-times { display: flex; justify-content: space-between; gap: 6px; font-variant-numeric: tabular-nums; }
-    .time-in { color: #6ee7b7; font-weight: 600; }
-    .time-out { color: #7dd3fc; font-weight: 600; }
-    .box-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .box-info-pin {
+      width: 100%; color: #f8fafc; font-weight: 700;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .box-info-times { display: flex; justify-content: space-between; gap: 4px; font-variant-numeric: tabular-nums; font-size: 0.73rem; }
+    .time-in { color: #6ee7b7; font-weight: 600; white-space: nowrap; }
+    .time-out { color: #7dd3fc; font-weight: 600; white-space: nowrap; }
+    .box-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
 
-    .badge { font-size: 0.68rem; padding: 2px 7px; border-radius: 999px; font-weight: 700; white-space: nowrap; }
+    .badge { font-size: 0.66rem; padding: 2px 6px; border-radius: 999px; font-weight: 700; white-space: nowrap; }
     .badge-ok { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
     .badge-lock { background: rgba(239, 68, 68, 0.25); color: #fca5a5; }
     .badge-pend { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
@@ -152,10 +157,10 @@
       border-left: 4px solid var(--success); display: flex; justify-content: space-between; align-items: center; gap: 8px;
     }
     .io-row.out { border-left-color: var(--exit); }
-    .io-main { display: flex; flex-direction: column; gap: 2px; }
-    .io-title { font-size: 0.85rem; font-weight: 700; color: #fff; }
+    .io-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .io-title { font-size: 0.85rem; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .io-sub { font-size: 0.74rem; color: var(--muted); }
-    .io-right { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+    .io-right { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex-shrink: 0; }
     .io-time { font-size: 0.76rem; color: var(--muted); font-weight: 600; }
 
     .log-row { font-size: 0.78rem; background: var(--bg); padding: 8px 10px; border-radius: 8px; border-left: 3px solid var(--primary); display: flex; justify-content: space-between; gap: 8px; }
@@ -248,8 +253,8 @@
 
     <div class="form-row">
       <div>
-        <label data-i18n="clientLabel">Nom client / clauer (opcional)</label>
-        <input id="inpNote" type="text" placeholder="Ex: Joan / Clauer Pedro" />
+        <label data-i18n="clientLabel">Nom client / clauer (màx. 22)</label>
+        <input id="inpNote" type="text" maxlength="22" placeholder="Ex: Joan Garriga" />
       </div>
       <div>
         <label data-i18n="pinLabel">Codi PIN o ID Clauer</label>
@@ -341,7 +346,7 @@
       durWeekly: "📅 Dies de la setmana (recurrent)", durPerm: "Permanent (Clauer / Fix)",
       pickDaysLabel: "Selecciona els dies autoritzats (24 h cada dia):",
       errNoDays: "Selecciona almenys un dia de la setmana",
-      clientLabel: "Nom client / clauer (opcional)", pinLabel: "Codi PIN o ID Clauer",
+      clientLabel: "Nom client / clauer (màx. 22)", pinLabel: "Codi PIN o ID Clauer",
       btnCreateSync: "Guardar i enviar al controlador",
       remoteControl: "Obertura remota i presència",
       sysActive: "SISTEMA ACTIU", sysLocked: "SISTEMA BLOQUEJAT",
@@ -351,7 +356,7 @@
       selFree: "🟢 Lliure", selBusy: "🟠 Ocupat", gymName: "🏋️ Gimnàs",
       selMainOnly: "🚪 Només Porta Principal (Clauer)", mainDoorTag: "🚪 Porta Principal",
       keyfobBadge: "Clauer / Fix", weeklyBadge: "Setmanal",
-      noActivityBox: "Sense moviments", insideLabel: "🟢 DINS",
+      noActivityBox: "Sense assignar", insideLabel: "🟢 DINS",
       confirmBusyBox: (d) => `${d} ja té un codi actiu. Vols crear-ne un altre igualment?`,
       activePinsTitle: "Codis i clauers actius", btnForceSync: "↻ Reenviar",
       liveEvents: "Control d'entrades i sortides", btnClear: "Netejar",
@@ -383,7 +388,7 @@
       durWeekly: "📅 Días de la semana (recurrente)", durPerm: "Permanente (Llavero / Fijo)",
       pickDaysLabel: "Selecciona los días autorizados (24 h cada día):",
       errNoDays: "Selecciona al menos un día de la semana",
-      clientLabel: "Nombre cliente / llavero (opcional)", pinLabel: "Código PIN o ID Llavero",
+      clientLabel: "Nombre cliente / llavero (máx. 22)", pinLabel: "Código PIN o ID Llavero",
       btnCreateSync: "Guardar y enviar al controlador",
       remoteControl: "Apertura remota y presencia",
       sysActive: "SISTEMA ACTIVO", sysLocked: "SISTEMA BLOQUEADO",
@@ -393,7 +398,7 @@
       selFree: "🟢 Libre", selBusy: "🟠 Ocupado", gymName: "🏋️ Gimnasio",
       selMainOnly: "🚪 Solo Puerta Principal (Llavero)", mainDoorTag: "🚪 Puerta Principal",
       keyfobBadge: "Llavero / Fijo", weeklyBadge: "Semanal",
-      noActivityBox: "Sin movimientos", insideLabel: "🟢 DENTRO",
+      noActivityBox: "Sin asignar", insideLabel: "🟢 DENTRO",
       confirmBusyBox: (d) => `${d} ya tiene un código activo. ¿Quieres crear otro igualmente?`,
       activePinsTitle: "Códigos y llaveros activos", btnForceSync: "↻ Reenviar",
       liveEvents: "Control de entradas y salidas", btnClear: "Limpiar",
@@ -707,7 +712,7 @@
   function crearAcceso() {
     const box = parseInt(document.getElementById("selBox").value, 10);
     const durVal = document.getElementById("selDuration").value;
-    const nota = document.getElementById("inpNote").value.trim();
+    const nota = document.getElementById("inpNote").value.trim().slice(0, 22);
     const pin = document.getElementById("inpPin").value.trim();
 
     if (!/^\d{4,10}$/.test(pin)) { showToast("PIN / Clauer: 4-10 dígits"); return; }
@@ -745,7 +750,12 @@
 
   function revocarPin(pin) {
     if (!confirm(I18N[lang].confirmRevoke)) return;
+    const eliminado = accesos.find(a => String(a.pin) === String(pin));
     accesos = accesos.filter(a => String(a.pin) !== String(pin));
+    if (eliminado && boxStats[eliminado.box] && String(boxStats[eliminado.box].pin) === String(pin)) {
+      delete boxStats[eliminado.box];
+      localStorage.setItem("pwa_box_stats", JSON.stringify(boxStats));
+    }
     saveState();
     renderPins();
     syncListaConESP32();
@@ -813,6 +823,9 @@
 
   function renderSecurity() {
     const t = I18N[lang];
+    const ahoraSec = Math.floor(Date.now() / 1000);
+    const hoyBit = 1 << (new Date().getDay());
+
     const sysBadge = document.getElementById("sysLockBadge");
     const btnSys = document.getElementById("btnSysLock");
     sysBadge.textContent = sistemaBloqueado ? t.sysLocked : t.sysActive;
@@ -826,20 +839,23 @@
       const locked = boxBloqueado[i];
       const ocupado = isBoxOcupado(i);
 
-      // Si boxStats no llegó al móvil, reconstruimos el recuadro desde accesos
-      const accBox = accesos.find(a => a.box === i && a.dentro)
-                  || accesos.find(a => a.box === i && (a.horaEntrada || a.horaSalida));
-      let st = (boxStats[i] && boxStats[i].pin) ? boxStats[i] : null;
-      if (!st && accBox) {
-        st = {
-          pin: accBox.pin,
-          nombre: accBox.nota || "",
-          entrada: accBox.horaEntrada || "—",
-          salida: accBox.horaSalida || "—",
-          dentro: Boolean(accBox.dentro)
-        };
+      // Prioridad: 1) usuario dentro, 2) último movimiento, 3) código asignado aunque aún no haya entrado
+      const accDentro = accesos.find(a => a.box === i && a.dentro);
+      const accMov    = accesos.find(a => a.box === i && (a.horaEntrada || a.horaSalida));
+      const accActivo = accesos.find(a => a.box === i && (a.diasMask ? ((a.diasMask & hoyBit) !== 0) : (ahoraSec <= a.fin)));
+
+      let st = null;
+      if (accDentro) {
+        st = { pin: accDentro.pin, nombre: accDentro.nota || "", entrada: accDentro.horaEntrada || "—", salida: "—", dentro: true };
+      } else if (boxStats[i] && boxStats[i].pin) {
+        st = boxStats[i];
+      } else if (accMov) {
+        st = { pin: accMov.pin, nombre: accMov.nota || "", entrada: accMov.horaEntrada || "—", salida: accMov.horaSalida || "—", dentro: false };
+      } else if (accActivo) {
+        st = { pin: accActivo.pin, nombre: accActivo.nota || "", entrada: "—", salida: "—", dentro: false };
       }
-      const usuarioDentro = (accBox && accBox.dentro) || (st && st.dentro);
+
+      const usuarioDentro = Boolean(st && st.dentro);
 
       const div = document.createElement("div");
       div.className = "box-item" + (locked ? " locked" : (usuarioDentro ? " inside" : (ocupado ? " occupied" : "")));
