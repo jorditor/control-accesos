@@ -91,7 +91,6 @@
       border-radius: 10px; padding: 11px 12px; font-size: 0.95rem; outline: none;
     }
 
-    /* Selector de dies de la setmana */
     .days-picker { display: none; margin-bottom: 12px; }
     .days-picker.show { display: block; }
     .days-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 4px; }
@@ -101,7 +100,6 @@
     }
     .day-btn.active { background: var(--primary); color: #fff; border-color: #60a5fa; }
 
-    /* Targetes de Box / Gimnàs (2 per fila, sense desbordament) */
     .box-item {
       min-width: 0; overflow: hidden;
       background: var(--card-alt); border: 1px solid var(--border); border-radius: 12px;
@@ -143,7 +141,6 @@
     .pin-actions { display: flex; gap: 8px; margin-top: 2px; }
     .pin-actions button { flex: 1; }
 
-    /* Pestanyes del registre */
     .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
     .tab-btn {
       flex: 1; padding: 8px; font-size: 0.8rem; border-radius: 8px;
@@ -216,6 +213,7 @@
       <button id="btnCa" class="lang-btn active" onclick="setLang('ca')">CA</button>
       <button id="btnEs" class="lang-btn" onclick="setLang('es')">ES</button>
     </div>
+    <button class="btn-ghost btn-sm" onclick="borrarCredencialesMQTT()" title="Canviar clau MQTT">🔑</button>
     <button class="btn-ghost btn-sm" onclick="lockApp()" title="Bloquejar pantalla">🔒</button>
   </div>
 </header>
@@ -317,13 +315,34 @@
 <div id="toast" class="toast"></div>
 
 <script>
-  const ADMIN_PIN    = "2580";
-  const BROKER_URL   = "wss://dfcff0f8.ala.eu-central-1.emqxsl.com:8084/mqtt";
-  const MQTT_USER    = "jorditor";
-  const MQTT_PASS    = "1923Jtlcom.";
-  const TOPIC_CMD    = "local/acceso/cmd";
-  const TOPIC_EVENTS = "local/acceso/eventos";
-  const TOPIC_STATE  = "local/acceso/estado";
+  const ADMIN_PIN       = "2580";
+  const BROKER_URL      = "wss://dfcff0f8.ala.eu-central-1.emqxsl.com:8084/mqtt";
+  const TOPIC_CMD       = "local/acceso/cmd";
+  const TOPIC_EVENTS    = "local/acceso/eventos";
+  const TOPIC_STATE     = "local/acceso/estado";
+  const TOPIC_ESP_STATE = "local/acceso/esp_estado";
+
+  // Credenciales guardadas solo en el dispositivo (nunca en GitHub)
+  let MQTT_USER = localStorage.getItem("mqtt_user");
+  let MQTT_PASS = localStorage.getItem("mqtt_pass");
+
+  if (!MQTT_USER || !MQTT_PASS) {
+    MQTT_USER = (prompt("Usuari MQTT (EMQX):", "jorditor") || "").trim();
+    MQTT_PASS = prompt("Contrasenya MQTT (EMQX):", "") || "";
+    if (MQTT_USER && MQTT_PASS) {
+      localStorage.setItem("mqtt_user", MQTT_USER);
+      localStorage.setItem("mqtt_pass", MQTT_PASS);
+    }
+  }
+
+  function borrarCredencialesMQTT() {
+    if (!confirm(lang === "ca"
+      ? "Vols esborrar l'usuari i la contrasenya MQTT guardats en aquest mòbil?"
+      : "¿Quieres borrar el usuario y la contraseña MQTT guardados en este móvil?")) return;
+    localStorage.removeItem("mqtt_user");
+    localStorage.removeItem("mqtt_pass");
+    location.reload();
+  }
 
   const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
   const DAY_LABELS = {
@@ -431,6 +450,7 @@
   let logs = JSON.parse(localStorage.getItem("pwa_logs") || "[]");
   let ioLogs = JSON.parse(localStorage.getItem("pwa_io_logs") || "[]");
   let stateUpdatedAt = Number(localStorage.getItem("pwa_state_ts") || "0");
+  let lastEspState = null;
   let selectedDaysMask = 0;
   let currentLogTab = "io";
   let client = null;
@@ -552,6 +572,47 @@
     }
 
     localStorage.setItem("pwa_state_ts", String(stateUpdatedAt));
+    if (lastEspState) {
+      aplicarEstadoESP32(lastEspState);
+    } else {
+      saveState();
+      renderPins();
+      renderIOLogs();
+    }
+  }
+
+  // Fusiona la verdad real del ESP32 (NVS) conservando nombres (nota) y horarios de la app
+  function aplicarEstadoESP32(esp) {
+    if (!esp || !Array.isArray(esp.lista)) return;
+    lastEspState = esp;
+
+    if (typeof esp.sysLock === "boolean") {
+      sistemaBloqueado = esp.sysLock;
+    }
+    if (Array.isArray(esp.boxLock) && esp.boxLock.length >= 6) {
+      for (let i = 1; i <= 6; i++) {
+        boxBloqueado[i] = Boolean(esp.boxLock[i - 1]);
+      }
+    }
+
+    accesos = esp.lista.map(item => {
+      const prev = accesos.find(a => String(a.pin) === String(item.pin));
+      return {
+        pin: String(item.pin),
+        box: Number(item.box || 0),
+        inicio: Number(item.inicio || 0),
+        fin: Number(item.fin || 0),
+        duracion: Number(item.duracion || 86400),
+        usado: Boolean(item.usado),
+        diasMask: Number(item.diasMask || 0),
+        dentro: Boolean(item.dentro),
+        horaEntrada: prev ? (prev.horaEntrada || "") : "",
+        horaSalida: prev ? (prev.horaSalida || "") : "",
+        tsEntrada: Number(item.ultMov || (prev ? prev.tsEntrada : 0)),
+        nota: prev ? (prev.nota || "") : ""
+      };
+    });
+
     saveState();
     renderPins();
     renderIOLogs();
@@ -568,6 +629,7 @@
       document.getElementById("connText").textContent = I18N[lang].connected;
       client.subscribe(TOPIC_EVENTS);
       client.subscribe(TOPIC_STATE);
+      client.subscribe(TOPIC_ESP_STATE);
     });
 
     client.on("close", () => {
@@ -579,6 +641,7 @@
       try {
         const data = JSON.parse(payload.toString());
         if (topic === TOPIC_STATE) aplicarEstadoNube(data);
+        else if (topic === TOPIC_ESP_STATE) aplicarEstadoESP32(data);
         else if (topic === TOPIC_EVENTS) procesarEventoESP32(data);
       } catch (e) { console.error(e); }
     });
@@ -839,7 +902,6 @@
       const locked = boxBloqueado[i];
       const ocupado = isBoxOcupado(i);
 
-      // Prioridad: 1) usuario dentro, 2) último movimiento, 3) código asignado aunque aún no haya entrado
       const accDentro = accesos.find(a => a.box === i && a.dentro);
       const accMov    = accesos.find(a => a.box === i && (a.horaEntrada || a.horaSalida));
       const accActivo = accesos.find(a => a.box === i && (a.diasMask ? ((a.diasMask & hoyBit) !== 0) : (ahoraSec <= a.fin)));
