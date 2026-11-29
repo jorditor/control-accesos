@@ -135,6 +135,43 @@
     .time-out { color: #7dd3fc; font-weight: 600; white-space: nowrap; }
     .box-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
 
+    /* Targeta desplegable Porta Principal */
+    .main-door-card {
+      margin-top: 10px; background: var(--card-alt); border: 1px solid var(--border);
+      border-radius: 12px; overflow: hidden; transition: 0.25s;
+    }
+    .main-door-card.has-inside { border-color: var(--success); background: rgba(16, 185, 129, 0.10); }
+    .main-door-head {
+      width: 100%; background: transparent; color: var(--text); border: none; border-radius: 0;
+      padding: 11px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      font-size: 0.88rem; font-weight: 700; text-align: left;
+    }
+    .main-door-head:active { transform: none; background: rgba(255,255,255,0.03); }
+    .main-door-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+    .main-door-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .main-door-chev { color: var(--muted); font-size: 0.82rem; transition: transform 0.2s; }
+    .main-door-card.open .main-door-chev { transform: rotate(180deg); }
+    .main-door-body {
+      display: none; border-top: 1px solid rgba(51, 65, 85, 0.7);
+      padding: 8px 10px 10px; background: rgba(15, 23, 42, 0.55);
+      flex-direction: column; gap: 6px;
+    }
+    .main-door-card.open .main-door-body { display: flex; }
+    .main-door-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 7px 9px; background: var(--bg); border: 1px solid rgba(51, 65, 85, 0.65);
+      border-radius: 8px; font-size: 0.8rem;
+    }
+    .main-door-row-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .main-door-row-name { font-weight: 700; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .main-door-row-meta { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 0.7rem; color: var(--muted); }
+    .type-pill {
+      font-size: 0.65rem; font-weight: 700; padding: 1px 6px; border-radius: 6px;
+      background: rgba(148, 163, 184, 0.16); color: #e2e8f0; white-space: nowrap;
+    }
+    .type-pill.pin { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
+    .type-pill.fob { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
+
     .badge { font-size: 0.66rem; padding: 2px 6px; border-radius: 999px; font-weight: 700; white-space: nowrap; flex-shrink: 0; }
     .badge-ok { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
     .badge-lock { background: rgba(239, 68, 68, 0.25); color: #fca5a5; }
@@ -278,7 +315,7 @@
     </button>
   </section>
 
-  <!-- 2. OBERTURA MANUAL, PRESÈNCIA EN VIU I BLOQUEJOS (2 PER FILA) -->
+  <!-- 2. OBERTURA MANUAL, PRESÈNCIA EN VIU I BLOQUEJOS (2 PER FILA + PORTA PRINCIPAL) -->
   <section class="card">
     <div class="card-title">
       <span data-i18n="remoteControl">Obertura remota i presència</span>
@@ -293,6 +330,7 @@
       </button>
     </div>
     <div class="grid-2" id="boxesGrid"></div>
+    <div id="mainDoorPanel"></div>
   </section>
 
   <!-- 3. CODIS I CLAUERS ACTIUS -->
@@ -384,7 +422,10 @@
       openBox: "Obrir", lockBox: "Bloquejar", unlockBox: "Activar",
       boxFree: "LLIURE", boxBusy: "FORA", boxInside: "DINS",
       selFree: "🟢 Lliure", selBusy: "🟠 Ocupat", gymName: "🏋️ Gimnàs",
-      selMainOnly: "🚪 Només Porta Principal (Clauer)", mainDoorTag: "🚪 Porta Principal",
+      selMainOnly: "🚪 Només Porta Principal (PIN / Clauer)", mainDoorTag: "🚪 Porta Principal",
+      mainDoorCount: (n) => n === 1 ? "1 autoritzat" : `${n} autoritzats`,
+      mainDoorEmpty: "Cap accés exclusiu de Porta Principal.",
+      typePin: "🔑 PIN", typeFob: "🏷️ Clauer",
       keyfobBadge: "Clauer / Fix", weeklyBadge: "Setmanal", planFixed: "Fix",
       noActivityBox: "Sense assignar", insideLabel: "🟢 DINS",
       rfidDetected: (id) => `🏷️ Clauer detectat: ${id}`,
@@ -407,7 +448,13 @@
       waMsg: (destName, pin, durStr) =>
         `Hola! Aquí tens el teu codi d'accés per a *${destName}*:\n\n🔑 Codi teclat: *${pin}#*\n_(Marca el número seguit de # tant per ENTRAR com per SORTIR)_\n\n🚪 Aquest codi obre la *Porta Principal* i *${destName}*.\n⏳ Durada: *${durStr}* (comença a comptar en el 1r accés).`,
       waMsgWeekly: (destName, pin, daysStr) =>
-        `Hola! Aquí tens el teu codi d'accés setmanal per a *${destName}*:\n\n🔑 Codi teclat: *${pin}#*\n_(Marca el número seguit de # tant per ENTRAR com per SORTIR)_\n\n🚪 Obre la *Porta Principal* i *${destName}*.\n📅 Dies autoritzats: *${daysStr}* (tot el dia).`
+        `Hola! Aquí tens el teu codi d'accés setmanal per a *${destName}*:\n\n🔑 Codi teclat: *${pin}#*\n_(Marca el número seguit de # tant per ENTRAR com per SORTIR)_\n\n🚪 Obre la *Porta Principal* i *${destName}*.\n📅 Dies autoritzats: *${daysStr}* (tot el dia).`,
+      waMsgMain: (pin, durStr) =>
+        `Hola! Aquí tens el teu codi d'accés per a la *Porta Principal*:\n\n🔑 Codi teclat: *${pin}#*\n_(Marca el número seguit de # tant per ENTRAR com per SORTIR)_\n\n⏳ Durada: *${durStr}*.`,
+      waMsgMainWeekly: (pin, daysStr) =>
+        `Hola! Aquí tens el teu codi d'accés setmanal per a la *Porta Principal*:\n\n🔑 Codi teclat: *${pin}#*\n_(Marca el número seguit de # tant per ENTRAR com per SORTIR)_\n\n📅 Dies autoritzats: *${daysStr}* (tot el dia).`,
+      waMsgMainPerm: (pin) =>
+        `Hola! Aquí tens el teu codi d'accés per a la *Porta Principal*:\n\n🔑 Codi teclat: *${pin}#*\n_(Marca el número seguit de # tant per ENTRAR com per SORTIR)_.`
     },
     es: {
       lockTitle: "Acceso Administrador", lockSub: "Introduce el PIN de gestión",
@@ -427,7 +474,10 @@
       openBox: "Abrir", lockBox: "Bloquear", unlockBox: "Activar",
       boxFree: "LIBRE", boxBusy: "FUERA", boxInside: "DENTRO",
       selFree: "🟢 Libre", selBusy: "🟠 Ocupado", gymName: "🏋️ Gimnasio",
-      selMainOnly: "🚪 Solo Puerta Principal (Llavero)", mainDoorTag: "🚪 Puerta Principal",
+      selMainOnly: "🚪 Solo Puerta Principal (PIN / Llavero)", mainDoorTag: "🚪 Puerta Principal",
+      mainDoorCount: (n) => n === 1 ? "1 autorizado" : `${n} autorizados`,
+      mainDoorEmpty: "Ningún acceso exclusivo de Puerta Principal.",
+      typePin: "🔑 PIN", typeFob: "🏷️ Llavero",
       keyfobBadge: "Llavero / Fijo", weeklyBadge: "Semanal", planFixed: "Fijo",
       noActivityBox: "Sin asignar", insideLabel: "🟢 DENTRO",
       rfidDetected: (id) => `🏷️ Llavero detectado: ${id}`,
@@ -450,7 +500,13 @@
       waMsg: (destName, pin, durStr) =>
         `¡Hola! Aquí tienes tu código de acceso para *${destName}*:\n\n🔑 Código teclado: *${pin}#*\n_(Marca el número seguido de # tanto para ENTRAR como para SALIR)_\n\n🚪 Este código abre la *Puerta Principal* y *${destName}*.\n⏳ Duración: *${durStr}* (empieza a contar en el 1er acceso).`,
       waMsgWeekly: (destName, pin, daysStr) =>
-        `¡Hola! Aquí tienes tu código de acceso semanal para *${destName}*:\n\n🔑 Código teclado: *${pin}#*\n_(Marca el número seguido de # tanto para ENTRAR como para SALIR)_\n\n🚪 Abre la *Puerta Principal* y *${destName}*.\n📅 Días autorizados: *${daysStr}* (todo el día).`
+        `¡Hola! Aquí tienes tu código de acceso semanal para *${destName}*:\n\n🔑 Código teclado: *${pin}#*\n_(Marca el número seguido de # tanto para ENTRAR como para SALIR)_\n\n🚪 Abre la *Puerta Principal* y *${destName}*.\n📅 Días autorizados: *${daysStr}* (todo el día).`,
+      waMsgMain: (pin, durStr) =>
+        `¡Hola! Aquí tienes tu código de acceso para la *Puerta Principal*:\n\n🔑 Código teclado: *${pin}#*\n_(Marca el número seguido de # tanto para ENTRAR como para SALIR)_\n\n⏳ Duración: *${durStr}*.`,
+      waMsgMainWeekly: (pin, daysStr) =>
+        `¡Hola! Aquí tienes tu código de acceso semanal para la *Puerta Principal*:\n\n🔑 Código teclado: *${pin}#*\n_(Marca el número seguido de # tanto para ENTRAR como para SALIR)_\n\n📅 Días autorizados: *${daysStr}* (todo el día).`,
+      waMsgMainPerm: (pin) =>
+        `¡Hola! Aquí tienes tu código de acceso para la *Puerta Principal*:\n\n🔑 Código teclado: *${pin}#*\n_(Marca el número seguido de # tanto para ENTRAR como para SALIR)_.`
     }
   };
 
@@ -464,10 +520,15 @@
   let ioLogs = JSON.parse(localStorage.getItem("pwa_io_logs") || "[]");
   let stateUpdatedAt = Number(localStorage.getItem("pwa_state_ts") || "0");
   let lastEspState = null;
+  let mainDoorOpen = false;
   let selectedDaysMask = 0;
   let currentLogTab = "io";
   let client = null;
   let adminBuffer = "";
+
+  function isPin4(pin) {
+    return /^\d{4}$/.test(String(pin || "").trim());
+  }
 
   function getDestinoNombre(boxNum) {
     if (boxNum === 0) return I18N[lang].mainDoorTag;
@@ -516,6 +577,11 @@
       const act = (selectedDaysMask & (1 << d)) !== 0;
       return `<button type="button" class="day-btn ${act ? "active" : ""}" onclick="toggleDayBit(${d})">${DAY_LABELS[lang][d]}</button>`;
     }).join("");
+  }
+
+  function toggleMainDoorPanel() {
+    mainDoorOpen = !mainDoorOpen;
+    renderMainDoorPanel();
   }
 
   function setLogTab(tab) {
@@ -877,13 +943,27 @@
 
   function enviarWhatsApp(pin) {
     const acc = accesos.find(a => String(a.pin) === String(pin));
-    if (!acc || acc.box === 0) return;
-    const destClean = acc.box === 6 ? (lang === "ca" ? "el Gimnàs" : "el Gimnasio") : `el Box ${acc.box}`;
+    if (!acc) return;
+
+    const durSeg = acc.duracion || (acc.fin - acc.inicio);
     let text = "";
-    if (acc.diasMask > 0) {
-      text = I18N[lang].waMsgWeekly(destClean, acc.pin, formatearDiasMask(acc.diasMask, true));
+
+    if (acc.box === 0) {
+      if (!isPin4(acc.pin)) return; // En Porta Principal solo PINs de 4 dígitos
+      if (acc.diasMask > 0) {
+        text = I18N[lang].waMsgMainWeekly(acc.pin, formatearDiasMask(acc.diasMask, true));
+      } else if (durSeg > 365 * 86400) {
+        text = I18N[lang].waMsgMainPerm(acc.pin);
+      } else {
+        text = I18N[lang].waMsgMain(acc.pin, formatearDuracion(durSeg));
+      }
     } else {
-      text = I18N[lang].waMsg(destClean, acc.pin, formatearDuracion(acc.duracion || (acc.fin - acc.inicio)));
+      const destClean = acc.box === 6 ? (lang === "ca" ? "el Gimnàs" : "el Gimnasio") : `el Box ${acc.box}`;
+      if (acc.diasMask > 0) {
+        text = I18N[lang].waMsgWeekly(destClean, acc.pin, formatearDiasMask(acc.diasMask, true));
+      } else {
+        text = I18N[lang].waMsg(destClean, acc.pin, formatearDuracion(durSeg));
+      }
     }
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
   }
@@ -918,6 +998,65 @@
     sel.value = valActual;
   }
 
+  function renderMainDoorPanel() {
+    const t = I18N[lang];
+    const panel = document.getElementById("mainDoorPanel");
+    if (!panel) return;
+
+    const ahoraSec = Math.floor(Date.now() / 1000);
+    const mainList = accesos.filter(a => a.box === 0);
+    const insideCount = mainList.filter(a => a.dentro).length;
+
+    let rowsHtml = `<div style="color:var(--muted); font-size:0.78rem; text-align:center; padding:6px 0;">${t.mainDoorEmpty}</div>`;
+    if (mainList.length > 0) {
+      rowsHtml = mainList.map(a => {
+        const esPin = isPin4(a.pin);
+        const esSemanal = (a.diasMask && a.diasMask > 0);
+        const caducado = !esSemanal && (ahoraSec > a.fin);
+        const nombre = a.nota ? a.nota : (esPin ? `PIN ${a.pin}` : a.pin);
+        const tipoHtml = esPin
+          ? `<span class="type-pill pin">${t.typePin} ${a.pin}#</span>`
+          : `<span class="type-pill fob">${t.typeFob}</span>`;
+        const planTxt = getHorarioCorto(a);
+        const planHtml = planTxt ? `<span class="box-plan">${planTxt}</span>` : "";
+
+        let statusBadge = `<span class="badge badge-pend">${t.boxBusy}</span>`;
+        if (a.dentro) statusBadge = `<span class="badge badge-ok">${t.boxInside}</span>`;
+        else if (caducado) statusBadge = `<span class="badge badge-lock">${t.statusExpired}</span>`;
+
+        return `
+          <div class="main-door-row" style="${caducado ? "opacity:0.6;" : ""}">
+            <div class="main-door-row-info">
+              <div class="main-door-row-name">${nombre}</div>
+              <div class="main-door-row-meta">${tipoHtml}${planHtml}</div>
+            </div>
+            ${statusBadge}
+          </div>
+        `;
+      }).join("");
+    }
+
+    const insideBadge = insideCount > 0
+      ? `<span class="badge badge-ok">${insideCount} ${t.boxInside}</span>`
+      : "";
+
+    panel.innerHTML = `
+      <div class="main-door-card ${mainDoorOpen ? "open" : ""} ${insideCount > 0 ? "has-inside" : ""}">
+        <button type="button" class="main-door-head" onclick="toggleMainDoorPanel()">
+          <div class="main-door-left">
+            <span>${t.mainDoorTag}</span>
+            <span class="box-plan">${t.mainDoorCount(mainList.length)}</span>
+          </div>
+          <div class="main-door-right">
+            ${insideBadge}
+            <span class="main-door-chev">▾</span>
+          </div>
+        </button>
+        <div class="main-door-body">${rowsHtml}</div>
+      </div>
+    `;
+  }
+
   function renderSecurity() {
     const t = I18N[lang];
     const ahoraSec = Math.floor(Date.now() / 1000);
@@ -940,7 +1079,6 @@
       const accMov    = accesos.find(a => a.box === i && (a.horaEntrada || a.horaSalida));
       const accActivo = accesos.find(a => a.box === i && (a.diasMask ? ((a.diasMask & hoyBit) !== 0) : (ahoraSec <= a.fin)));
 
-      // Horario contratado a mostrar junto al nombre del Box
       const accPlan = accDentro || accActivo || (boxStats[i] && accesos.find(a => String(a.pin) === String(boxStats[i].pin)));
       const planTxt = accPlan ? getHorarioCorto(accPlan) : "";
       const planHtml = planTxt ? `<span class="box-plan" title="${planTxt}">${planTxt}</span>` : "";
@@ -996,6 +1134,7 @@
       `;
       grid.appendChild(div);
     }
+    renderMainDoorPanel();
     actualizarSelectorBoxes();
   }
 
@@ -1038,7 +1177,9 @@
 
     const ahoraSec = Math.floor(Date.now() / 1000);
     list.innerHTML = accesos.map(a => {
-      const esClauer = (a.box === 0);
+      const esPuertaPrincipal = (a.box === 0);
+      const esPin = isPin4(a.pin);
+      const mostrarWA = !esPuertaPrincipal || esPin;
       const esSemanal = (a.diasMask && a.diasMask > 0);
       const durSeg = a.duracion || (a.fin - a.inicio);
       const esPermanent = !esSemanal && durSeg > (365 * 86400);
@@ -1051,27 +1192,27 @@
       if (a.dentro) badgeHtml = `<span class="badge badge-ok">${t.insideLabel}</span>`;
       else if (esSemanal) badgeHtml = `<span class="badge badge-week">📅 ${t.weeklyBadge}</span>`;
       else if (caducado) badgeHtml = `<span class="badge badge-lock">${t.statusExpired}</span>`;
-      else if (esClauer || esPermanent) badgeHtml = `<span class="badge badge-ok">${t.keyfobBadge}</span>`;
+      else if (!esPin || esPermanent) badgeHtml = `<span class="badge badge-ok">${t.keyfobBadge}</span>`;
       else if (a.usado) badgeHtml = `<span class="badge badge-ok">${t.statusUsed}</span>`;
 
       let validezDisplay = "";
       if (esSemanal) validezDisplay = t.weeklyText(formatearDiasMask(a.diasMask, false));
       else if (esPermanent) validezDisplay = t.permanentText;
-      else if (!esClauer && !a.usado && !caducado) validezDisplay = t.startsOnFirstUse(formatearDuracion(durSeg));
+      else if (!esPuertaPrincipal && !a.usado && !caducado) validezDisplay = t.startsOnFirstUse(formatearDuracion(durSeg));
       else validezDisplay = `${t.validUntil}: <strong>${finStr}</strong>`;
 
       return `
         <div class="pin-card" style="${caducado ? "opacity:0.6;" : ""}">
           <div class="pin-top">
             <div>
-              <span class="pin-code">${esClauer ? "🏷️ " + a.pin : a.pin + "#"}</span>
-              <span style="font-weight:700; color:${esClauer ? "#6ee7b7" : "#93c5fd"}; margin-left:8px;">${getDestinoNombre(a.box)}</span>
+              <span class="pin-code">${esPin ? a.pin + "#" : "🏷️ " + a.pin}</span>
+              <span style="font-weight:700; color:${esPuertaPrincipal ? "#6ee7b7" : "#93c5fd"}; margin-left:8px;">${getDestinoNombre(a.box)}</span>
             </div>
             ${badgeHtml}
           </div>
           <div class="pin-meta">${a.nota ? `<strong>${a.nota}</strong> · ` : ""}${validezDisplay}</div>
           <div class="pin-actions">
-            ${!esClauer ? `<button class="btn-wa btn-sm" onclick="enviarWhatsApp('${a.pin}')">📲 ${t.btnWhatsApp}</button>` : ""}
+            ${mostrarWA ? `<button class="btn-wa btn-sm" onclick="enviarWhatsApp('${a.pin}')">📲 ${t.btnWhatsApp}</button>` : ""}
             <button class="btn-ghost btn-sm" style="color:#fca5a5;" onclick="revocarPin('${a.pin}')">🗑 ${t.btnRevoke}</button>
           </div>
         </div>
