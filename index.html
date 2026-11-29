@@ -88,7 +88,11 @@
     label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
     select, input {
       width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
-      border-radius: 10px; padding: 11px 12px; font-size: 0.95rem; outline: none;
+      border-radius: 10px; padding: 11px 12px; font-size: 0.95rem; outline: none; transition: border-color 0.25s, box-shadow 0.25s;
+    }
+    input.rfid-flash {
+      border-color: var(--success);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.35);
     }
 
     .days-picker { display: none; margin-bottom: 12px; }
@@ -108,7 +112,14 @@
     .box-item.occupied { border-color: var(--warning); background: rgba(245, 158, 11, 0.12); }
     .box-item.inside { border-color: var(--success); background: rgba(16, 185, 129, 0.14); }
     .box-item.locked { border-color: var(--danger); background: rgba(239, 68, 68, 0.12); }
-    .box-head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 0.92rem; gap: 4px; }
+    .box-head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 0.9rem; gap: 4px; }
+    .box-title-wrap { display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; }
+    .box-title-wrap > span:first-child { white-space: nowrap; }
+    .box-plan {
+      font-size: 0.65rem; font-weight: 600; color: #93c5fd;
+      background: rgba(59, 130, 246, 0.18); border: 1px solid rgba(59, 130, 246, 0.35);
+      padding: 1px 5px; border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
     .box-info {
       min-width: 0; overflow: hidden;
       background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(51, 65, 85, 0.7);
@@ -124,7 +135,7 @@
     .time-out { color: #7dd3fc; font-weight: 600; white-space: nowrap; }
     .box-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
 
-    .badge { font-size: 0.66rem; padding: 2px 6px; border-radius: 999px; font-weight: 700; white-space: nowrap; }
+    .badge { font-size: 0.66rem; padding: 2px 6px; border-radius: 999px; font-weight: 700; white-space: nowrap; flex-shrink: 0; }
     .badge-ok { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
     .badge-lock { background: rgba(239, 68, 68, 0.25); color: #fca5a5; }
     .badge-pend { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
@@ -374,8 +385,9 @@
       boxFree: "LLIURE", boxBusy: "OCUPAT", boxInside: "DINS",
       selFree: "🟢 Lliure", selBusy: "🟠 Ocupat", gymName: "🏋️ Gimnàs",
       selMainOnly: "🚪 Només Porta Principal (Clauer)", mainDoorTag: "🚪 Porta Principal",
-      keyfobBadge: "Clauer / Fix", weeklyBadge: "Setmanal",
+      keyfobBadge: "Clauer / Fix", weeklyBadge: "Setmanal", planFixed: "Fix",
       noActivityBox: "Sense assignar", insideLabel: "🟢 DINS",
+      rfidDetected: (id) => `🏷️ Clauer detectat: ${id}`,
       confirmBusyBox: (d) => `${d} ja té un codi actiu. Vols crear-ne un altre igualment?`,
       activePinsTitle: "Codis i clauers actius", btnForceSync: "↻ Reenviar",
       liveEvents: "Control d'entrades i sortides", btnClear: "Netejar",
@@ -416,8 +428,9 @@
       boxFree: "LIBRE", boxBusy: "OCUPADO", boxInside: "DENTRO",
       selFree: "🟢 Libre", selBusy: "🟠 Ocupado", gymName: "🏋️ Gimnasio",
       selMainOnly: "🚪 Solo Puerta Principal (Llavero)", mainDoorTag: "🚪 Puerta Principal",
-      keyfobBadge: "Llavero / Fijo", weeklyBadge: "Semanal",
+      keyfobBadge: "Llavero / Fijo", weeklyBadge: "Semanal", planFixed: "Fijo",
       noActivityBox: "Sin asignar", insideLabel: "🟢 DENTRO",
+      rfidDetected: (id) => `🏷️ Llavero detectado: ${id}`,
       confirmBusyBox: (d) => `${d} ya tiene un código activo. ¿Quieres crear otro igualmente?`,
       activePinsTitle: "Códigos y llaveros activos", btnForceSync: "↻ Reenviar",
       liveEvents: "Control de entradas y salidas", btnClear: "Limpiar",
@@ -475,6 +488,16 @@
     if (horas < 24) return remMins > 0 ? `${horas}h ${remMins}m` : (horas === 1 ? "1 hora" : (lang === "ca" ? `${horas} hores` : `${horas} horas`));
     const dias = Math.round(horas / 24);
     return dias === 1 ? (lang === "ca" ? "1 dia" : "1 día") : (lang === "ca" ? `${dias} dies` : `${dias} días`);
+  }
+
+  function getHorarioCorto(acc) {
+    if (!acc) return "";
+    if (acc.diasMask && acc.diasMask > 0) {
+      return formatearDiasMask(acc.diasMask, false);
+    }
+    const durSeg = acc.duracion || (acc.fin - acc.inicio);
+    if (durSeg > 365 * 86400) return I18N[lang].planFixed;
+    return formatearDuracion(durSeg);
   }
 
   function onDurationChange() {
@@ -660,6 +683,17 @@
     const fechaCorta = new Date().toLocaleDateString(lang === "ca" ? "ca-ES" : "es-ES", { day: "2-digit", month: "2-digit" });
     const pinStr = String(ev.detalle || "").trim();
     const boxNum = Number(ev.box || 0);
+
+    // Autocompletar casilla PIN/Clauer al pasar un llavero RFID no asignado (5-10 dígitos)
+    if (ev.tipo === "denegado_invalido" && /^\d{5,10}$/.test(pinStr)) {
+      const inp = document.getElementById("inpPin");
+      if (inp) {
+        inp.value = pinStr;
+        inp.classList.add("rfid-flash");
+        setTimeout(() => inp.classList.remove("rfid-flash"), 2000);
+      }
+      showToast(I18N[lang].rfidDetected(pinStr));
+    }
 
     if ((ev.tipo === "entrada" || ev.tipo === "salida") && pinStr) {
       let acc = accesos.find(a => String(a.pin) === pinStr);
@@ -906,6 +940,11 @@
       const accMov    = accesos.find(a => a.box === i && (a.horaEntrada || a.horaSalida));
       const accActivo = accesos.find(a => a.box === i && (a.diasMask ? ((a.diasMask & hoyBit) !== 0) : (ahoraSec <= a.fin)));
 
+      // Horario contratado a mostrar junto al nombre del Box
+      const accPlan = accDentro || accActivo || (boxStats[i] && accesos.find(a => String(a.pin) === String(boxStats[i].pin)));
+      const planTxt = accPlan ? getHorarioCorto(accPlan) : "";
+      const planHtml = planTxt ? `<span class="box-plan" title="${planTxt}">${planTxt}</span>` : "";
+
       let st = null;
       if (accDentro) {
         st = { pin: accDentro.pin, nombre: accDentro.nota || "", entrada: accDentro.horaEntrada || "—", salida: "—", dentro: true };
@@ -941,7 +980,10 @@
 
       div.innerHTML = `
         <div class="box-head">
-          <span>${tituloCard}</span>
+          <div class="box-title-wrap">
+            <span>${tituloCard}</span>
+            ${planHtml}
+          </div>
           <span class="badge ${badgeClass}">${badgeText}</span>
         </div>
         <div class="box-info">${infoHtml}</div>
