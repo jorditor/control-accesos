@@ -61,7 +61,7 @@
     .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--danger); box-shadow: 0 0 8px var(--danger); transition: 0.3s; }
     .dot.online { background: var(--success); box-shadow: 0 0 8px var(--success); }
     h1 { font-size: 1.05rem; font-weight: 700; }
-    .sub-status { font-size: 0.72rem; color: var(--muted); }
+    .sub-status { font-size: 0.72rem; color: var(--muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .header-actions { display: flex; align-items: center; gap: 8px; }
     .lang-switch { display: flex; background: var(--card); border-radius: 8px; border: 1px solid var(--border); overflow: hidden; }
     .lang-btn { background: transparent; color: var(--muted); border: none; padding: 6px 10px; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
@@ -90,11 +90,26 @@
     select, input {
       width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
       border-radius: 10px; padding: 11px 12px; font-size: 0.95rem; outline: none; transition: border-color 0.25s, box-shadow 0.25s;
+      color-scheme: dark;
     }
     input.rfid-flash {
       border-color: var(--success);
       box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.35);
     }
+
+    .cal-box {
+      background: rgba(15, 23, 42, 0.55); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px; margin-bottom: 10px;
+    }
+    .fullday-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-bottom: 8px; font-size: 0.82rem; font-weight: 600; color: #e2e8f0;
+    }
+    .fullday-toggle {
+      display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+      background: var(--card-alt); border: 1px solid var(--border); padding: 6px 10px; border-radius: 8px;
+    }
+    .fullday-toggle input { width: auto; accent-color: var(--primary); }
 
     .days-picker { display: none; margin-bottom: 12px; }
     .days-picker.show { display: block; }
@@ -136,7 +151,6 @@
     .time-out { color: #7dd3fc; font-weight: 600; white-space: nowrap; }
     .box-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
 
-    /* Targeta desplegable Porta Principal */
     .main-door-card {
       margin-top: 10px; background: var(--card-alt); border: 1px solid var(--border);
       border-radius: 12px; overflow: hidden; transition: 0.25s;
@@ -254,7 +268,10 @@
     <div id="connDot" class="dot"></div>
     <div>
       <h1 data-i18n="appTitle">Control d'Accessos</h1>
-      <div id="connText" class="sub-status" data-i18n="connecting">Connectant a EMQX...</div>
+      <div class="sub-status">
+        <span id="connText" data-i18n="connecting">Connectant a EMQX...</span>
+        <span id="syncPendBadge" class="badge badge-pend" style="display:none;" data-i18n="syncPend">⏳ Pendent ESP32</span>
+      </div>
     </div>
   </div>
   <div class="header-actions">
@@ -269,30 +286,49 @@
 
 <div class="container">
 
-  <!-- 1. GENERAR NOU ACCÉS O CLAUER -->
+  <!-- 1. GENERAR NOU ACCÉS / RESERVA CALENDARI -->
   <section class="card">
-    <div class="card-title" data-i18n="newAccessTitle">Nou accés o clauer</div>
+    <div class="card-title" data-i18n="newAccessTitle">Nova reserva o clauer</div>
     <div class="form-row">
       <div>
         <label data-i18n="selectBox">Destí d'accés</label>
         <select id="selBox"></select>
       </div>
       <div>
-        <label data-i18n="duration">Durada de l'accés</label>
-        <select id="selDuration" onchange="onDurationChange()">
-          <option value="60" data-i18n="dur1h">1 hora</option>
-          <option value="120" data-i18n="dur2h">2 hores</option>
-          <option value="240" data-i18n="dur4h">4 hores</option>
-          <option value="480" data-i18n="dur8h">8 hores</option>
-          <option value="1440" selected data-i18n="dur24h">24 hores (1 dia)</option>
-          <option value="4320" data-i18n="dur3d">3 dies</option>
-          <option value="10080" data-i18n="dur7d">7 dies</option>
-          <option value="weekly" data-i18n="durWeekly">📅 Dies de la setmana (recurrent)</option>
-          <option value="5256000" data-i18n="durPerm">Permanent (Clauer / Fix)</option>
+        <label data-i18n="accessMode">Tipus d'accés</label>
+        <select id="selMode" onchange="onModeChange()">
+          <option value="date" selected data-i18n="modeDate">📅 Reserva per data</option>
+          <option value="weekly" data-i18n="modeWeekly">🔁 Dies de la setmana</option>
+          <option value="perm" data-i18n="modePerm">♾️ Permanent (Clauer / Fix)</option>
         </select>
       </div>
     </div>
 
+    <!-- CALENDARI DE RESERVA -->
+    <div id="calendarBox" class="cal-box">
+      <div class="fullday-row">
+        <span data-i18n="calDateLabel">Dia i franja horària</span>
+        <label class="fullday-toggle" style="margin:0;">
+          <input type="checkbox" id="chkFullDay" onchange="onFullDayChange()" />
+          <span data-i18n="fullDayLabel">Dia complet (24h)</span>
+        </label>
+      </div>
+      <div style="margin-bottom:8px;">
+        <input id="inpDate" type="date" />
+      </div>
+      <div id="timeRangeRow" class="form-row" style="margin-bottom:0;">
+        <div>
+          <label data-i18n="startTimeLabel">Hora inici</label>
+          <input id="inpStartTime" type="time" />
+        </div>
+        <div>
+          <label data-i18n="endTimeLabel">Hora fi</label>
+          <input id="inpEndTime" type="time" />
+        </div>
+      </div>
+    </div>
+
+    <!-- DIES SETMANALS -->
     <div id="daysPicker" class="days-picker">
       <label data-i18n="pickDaysLabel">Selecciona els dies autoritzats (24 h cada dia):</label>
       <div class="days-grid" id="daysGrid"></div>
@@ -316,7 +352,7 @@
     </button>
   </section>
 
-  <!-- 2. OBERTURA MANUAL, PRESÈNCIA EN VIU I BLOQUEJOS (2 PER FILA + PORTA PRINCIPAL) -->
+  <!-- 2. OBERTURA MANUAL, PRESÈNCIA EN VIU I BLOQUEJOS -->
   <section class="card">
     <div class="card-title">
       <span data-i18n="remoteControl">Obertura remota i presència</span>
@@ -337,7 +373,7 @@
   <!-- 3. CODIS I CLAUERS ACTIUS -->
   <section class="card">
     <div class="card-title">
-      <span data-i18n="activePinsTitle">Codis i clauers actius</span>
+      <span data-i18n="activePinsTitle">Reserves i clauers actius</span>
       <div style="display:flex; gap:6px;">
         <button class="btn-ghost btn-sm" onclick="activarPortalWiFi()">📶 Wi-Fi</button>
         <button class="btn-ghost btn-sm" onclick="syncListaConESP32()" data-i18n="btnForceSync">↻ Reenviar</button>
@@ -368,11 +404,11 @@
   const ADMIN_PIN       = "2580";
   const BROKER_URL      = "wss://dfcff0f8.ala.eu-central-1.emqxsl.com:8084/mqtt";
   const TOPIC_CMD       = "local/acceso/cmd";
+  const TOPIC_SYNC      = "local/acceso/sync";
   const TOPIC_EVENTS    = "local/acceso/eventos";
   const TOPIC_STATE     = "local/acceso/estado";
   const TOPIC_ESP_STATE = "local/acceso/esp_estado";
 
-  // Credenciales guardadas solo en el dispositivo (nunca en GitHub)
   let MQTT_USER = localStorage.getItem("mqtt_user");
   let MQTT_PASS = localStorage.getItem("mqtt_pass");
 
@@ -409,12 +445,15 @@
       lockTitle: "Accés Administrador", lockSub: "Introdueix el PIN de gestió",
       appTitle: "Control d'Accessos", connecting: "Connectant a EMQX...",
       connected: "Connectat a EMQX Cloud", disconnected: "Desconnectat - Reconnectant...",
-      newAccessTitle: "Nou accés o clauer", selectBox: "Destí d'accés", duration: "Durada de l'accés",
-      dur1h: "1 hora", dur2h: "2 hores", dur4h: "4 hores", dur8h: "8 hores",
-      dur24h: "24 hores (1 dia)", dur3d: "3 dies", dur7d: "7 dies",
-      durWeekly: "📅 Dies de la setmana (recurrent)", durPerm: "Permanent (Clauer / Fix)",
+      syncPend: "⏳ Pendent ESP32",
+      newAccessTitle: "Nova reserva o clauer", selectBox: "Destí d'accés", accessMode: "Tipus d'accés",
+      modeDate: "📅 Reserva per data", modeWeekly: "🔁 Dies de la setmana", modePerm: "♾️ Permanent (Clauer / Fix)",
+      calDateLabel: "Dia i franja horària", fullDayLabel: "Dia complet (24h)",
+      startTimeLabel: "Hora inici", endTimeLabel: "Hora fi",
       pickDaysLabel: "Selecciona els dies autoritzats (24 h cada dia):",
       errNoDays: "Selecciona almenys un dia de la setmana",
+      errBadTime: "L'hora de fi ha de ser posterior a la d'inici",
+      confirmOverlap: (d, nom) => `⚠️ ${d} ja té una reserva que es solapa (${nom}). Vols guardar-la igualment?`,
       clientLabel: "Nom client / clauer (màx. 22)", pinLabel: "Codi PIN o ID Clauer",
       btnCreateSync: "Guardar i enviar al controlador",
       remoteControl: "Obertura remota i presència",
@@ -422,7 +461,7 @@
       btnOpenMain: "🚪 Obrir Porta Principal", btnLockAll: "🔒 Bloquejar TOT", btnUnlockAll: "🔓 Desbloquejar TOT",
       openBox: "Obrir", lockBox: "Bloquejar", unlockBox: "Activar",
       boxFree: "LLIURE", boxBusy: "FORA", boxInside: "DINS",
-      selFree: "🟢 Lliure", selBusy: "🟠 Ocupat", gymName: "🏋️ Gimnàs",
+      selFree: "🟢 Lliure ara", selBusy: "🟠 Ocupat ara", gymName: "🏋️ Gimnàs",
       selMainOnly: "🚪 Només Porta Principal (PIN / Clauer)", mainDoorTag: "🚪 Porta Principal",
       mainDoorCount: (n) => n === 1 ? "1 autoritzat" : `${n} autoritzats`,
       mainDoorEmpty: "Cap accés exclusiu de Porta Principal.",
@@ -430,28 +469,25 @@
       keyfobBadge: "Clauer / Fix", weeklyBadge: "Setmanal", planFixed: "Fix",
       noActivityBox: "Sense assignar", insideLabel: "🟢 DINS",
       rfidDetected: (id) => `🏷️ Clauer detectat: ${id}`,
-      confirmBusyBox: (d) => `${d} ja té un codi actiu. Vols crear-ne un altre igualment?`,
-      activePinsTitle: "Codis i clauers actius", btnForceSync: "↻ Reenviar",
+      activePinsTitle: "Reserves i clauers actius", btnForceSync: "↻ Reenviar",
       liveEvents: "Control d'entrades i sortides", btnClear: "Netejar",
       tabIO: "🟢 Entrades / Sortides", tabTech: "⚙️ Registre tècnic",
       noIO: "Encara no hi ha moviments d'entrada o sortida.",
       entryWord: "ENTRADA", exitWord: "SORTIDA", stayWord: "Estada",
-      noPins: "Cap codi ni clauer actiu. Crea'n un a dalt per començar.",
-      statusPending: "Pendent 1r ús", statusUsed: "En ús", statusExpired: "Caducat",
-      validUntil: "Vàlid fins",
-      startsOnFirstUse: (durStr) => `Durada: ${durStr} (compta des del 1r accés)`,
+      noPins: "Cap reserva ni clauer actiu. Crea'n un a dalt per començar.",
+      statusScheduled: "📅 Programat", statusActive: "Actiu ara", statusExpired: "Caducat",
       weeklyText: (daysStr) => `Cada setmana: ${daysStr}`,
       permanentText: "Accés permanent",
       btnWhatsApp: "Enviar WhatsApp", btnRevoke: "Revocar",
       toastSent: "Ordre enviada al controlador",
-      toastSynced: "Sincronitzat amb controlador i tots els mòbils",
+      toastSynced: "Guardat i enviat (sincronització automàtica)",
       confirmRevoke: "Vols eliminar aquest accés immediatament?",
-      waMsg: (destName, pin, durStr) =>
-        `Hola! Aquí tens el teu codi d'accés per a *${destName}*:\n\n🔑 Codi teclat: *${pin}#*\n_(Marca el número seguit de # tant per ENTRAR com per SORTIR)_\n\n🚪 Aquest codi obre la *Porta Principal* i *${destName}*.\n⏳ Durada: *${durStr}* (comença a comptar en el 1r accés).`,
+      waMsgDate: (destName, pin, rangoStr) =>
+        `Hola! Aquí tens el teu codi d'accés per a *${destName}*:\n\n🔑 Codi teclat: *${pin}#*\n_(Marca el número seguit de # tant per ENTRAR com per SORTIR)_\n\n🚪 Aquest codi obre la *Porta Principal* i *${destName}*.\n📅 Vàlid: *${rangoStr}*.`,
       waMsgWeekly: (destName, pin, daysStr) =>
         `Hola! Aquí tens el teu codi d'accés setmanal per a *${destName}*:\n\n🔑 Codi teclat: *${pin}#*\n_(Marca el número seguit de # tant per ENTRAR com per SORTIR)_\n\n🚪 Obre la *Porta Principal* i *${destName}*.\n📅 Dies autoritzats: *${daysStr}* (tot el dia).`,
-      waMsgMain: (pin, durStr) =>
-        `Hola! Aquí tens el teu codi d'accés per a la *Porta Principal*:\n\n🔑 Codi teclat: *${pin}#*\n_(Marca el número seguit de # tant per ENTRAR com per SORTIR)_\n\n⏳ Durada: *${durStr}*.`,
+      waMsgMainDate: (pin, rangoStr) =>
+        `Hola! Aquí tens el teu codi d'accés per a la *Porta Principal*:\n\n🔑 Codi teclat: *${pin}#*\n_(Marca el número seguit de # tant per ENTRAR com per SORTIR)_\n\n📅 Vàlid: *${rangoStr}*.`,
       waMsgMainWeekly: (pin, daysStr) =>
         `Hola! Aquí tens el teu codi d'accés setmanal per a la *Porta Principal*:\n\n🔑 Codi teclat: *${pin}#*\n_(Marca el número seguit de # tant per ENTRAR com per SORTIR)_\n\n📅 Dies autoritzats: *${daysStr}* (tot el dia).`,
       waMsgMainPerm: (pin) =>
@@ -461,12 +497,15 @@
       lockTitle: "Acceso Administrador", lockSub: "Introduce el PIN de gestión",
       appTitle: "Control de Accesos", connecting: "Conectando a EMQX...",
       connected: "Conectado a EMQX Cloud", disconnected: "Desconectado - Reconectando...",
-      newAccessTitle: "Nuevo acceso o llavero", selectBox: "Destino de acceso", duration: "Duración del acceso",
-      dur1h: "1 hora", dur2h: "2 horas", dur4h: "4 horas", dur8h: "8 horas",
-      dur24h: "24 horas (1 día)", dur3d: "3 días", dur7d: "7 días",
-      durWeekly: "📅 Días de la semana (recurrente)", durPerm: "Permanente (Llavero / Fijo)",
+      syncPend: "⏳ Pendiente ESP32",
+      newAccessTitle: "Nueva reserva o llavero", selectBox: "Destino de acceso", accessMode: "Tipo de acceso",
+      modeDate: "📅 Reserva por fecha", modeWeekly: "🔁 Días de la semana", modePerm: "♾️ Permanente (Llavero / Fijo)",
+      calDateLabel: "Día y franja horaria", fullDayLabel: "Día completo (24h)",
+      startTimeLabel: "Hora inicio", endTimeLabel: "Hora fin",
       pickDaysLabel: "Selecciona los días autorizados (24 h cada día):",
       errNoDays: "Selecciona al menos un día de la semana",
+      errBadTime: "La hora de fin debe ser posterior a la de inicio",
+      confirmOverlap: (d, nom) => `⚠️ ${d} ya tiene una reserva que se solapa (${nom}). ¿Guardar igualmente?`,
       clientLabel: "Nombre cliente / llavero (máx. 22)", pinLabel: "Código PIN o ID Llavero",
       btnCreateSync: "Guardar y enviar al controlador",
       remoteControl: "Apertura remota y presencia",
@@ -474,7 +513,7 @@
       btnOpenMain: "🚪 Abrir Puerta Principal", btnLockAll: "🔒 Bloquear TODO", btnUnlockAll: "🔓 Desbloquear TODO",
       openBox: "Abrir", lockBox: "Bloquear", unlockBox: "Activar",
       boxFree: "LIBRE", boxBusy: "FUERA", boxInside: "DENTRO",
-      selFree: "🟢 Libre", selBusy: "🟠 Ocupado", gymName: "🏋️ Gimnasio",
+      selFree: "🟢 Libre ahora", selBusy: "🟠 Ocupado ahora", gymName: "🏋️ Gimnasio",
       selMainOnly: "🚪 Solo Puerta Principal (PIN / Llavero)", mainDoorTag: "🚪 Puerta Principal",
       mainDoorCount: (n) => n === 1 ? "1 autorizado" : `${n} autorizados`,
       mainDoorEmpty: "Ningún acceso exclusivo de Puerta Principal.",
@@ -482,28 +521,25 @@
       keyfobBadge: "Llavero / Fijo", weeklyBadge: "Semanal", planFixed: "Fijo",
       noActivityBox: "Sin asignar", insideLabel: "🟢 DENTRO",
       rfidDetected: (id) => `🏷️ Llavero detectado: ${id}`,
-      confirmBusyBox: (d) => `${d} ya tiene un código activo. ¿Quieres crear otro igualmente?`,
-      activePinsTitle: "Códigos y llaveros activos", btnForceSync: "↻ Reenviar",
+      activePinsTitle: "Reservas y llaveros activos", btnForceSync: "↻ Reenviar",
       liveEvents: "Control de entradas y salidas", btnClear: "Limpiar",
       tabIO: "🟢 Entradas / Salidas", tabTech: "⚙️ Registro técnico",
       noIO: "Todavía no hay movimientos de entrada o salida.",
       entryWord: "ENTRADA", exitWord: "SALIDA", stayWord: "Estancia",
-      noPins: "Ningún código ni llavero activo. Crea uno arriba para empezar.",
-      statusPending: "Pendiente 1er uso", statusUsed: "En uso", statusExpired: "Caducado",
-      validUntil: "Válido hasta",
-      startsOnFirstUse: (durStr) => `Duración: ${durStr} (cuenta desde el 1er acceso)`,
+      noPins: "Ninguna reserva ni llavero activo. Crea uno arriba para empezar.",
+      statusScheduled: "📅 Programado", statusActive: "Activo ahora", statusExpired: "Caducado",
       weeklyText: (daysStr) => `Cada semana: ${daysStr}`,
       permanentText: "Acceso permanente",
       btnWhatsApp: "Enviar WhatsApp", btnRevoke: "Revocar",
       toastSent: "Orden enviada al controlador",
-      toastSynced: "Sincronizado con controlador y todos los móviles",
+      toastSynced: "Guardado y enviado (sincronización automática)",
       confirmRevoke: "¿Quieres eliminar este acceso inmediatamente?",
-      waMsg: (destName, pin, durStr) =>
-        `¡Hola! Aquí tienes tu código de acceso para *${destName}*:\n\n🔑 Código teclado: *${pin}#*\n_(Marca el número seguido de # tanto para ENTRAR como para SALIR)_\n\n🚪 Este código abre la *Puerta Principal* y *${destName}*.\n⏳ Duración: *${durStr}* (empieza a contar en el 1er acceso).`,
+      waMsgDate: (destName, pin, rangoStr) =>
+        `¡Hola! Aquí tienes tu código de acceso para *${destName}*:\n\n🔑 Código teclado: *${pin}#*\n_(Marca el número seguido de # tanto para ENTRAR como para SALIR)_\n\n🚪 Este código abre la *Puerta Principal* y *${destName}*.\n📅 Válido: *${rangoStr}*.`,
       waMsgWeekly: (destName, pin, daysStr) =>
         `¡Hola! Aquí tienes tu código de acceso semanal para *${destName}*:\n\n🔑 Código teclado: *${pin}#*\n_(Marca el número seguido de # tanto para ENTRAR como para SALIR)_\n\n🚪 Abre la *Puerta Principal* y *${destName}*.\n📅 Días autorizados: *${daysStr}* (todo el día).`,
-      waMsgMain: (pin, durStr) =>
-        `¡Hola! Aquí tienes tu código de acceso para la *Puerta Principal*:\n\n🔑 Código teclado: *${pin}#*\n_(Marca el número seguido de # tanto para ENTRAR como para SALIR)_\n\n⏳ Duración: *${durStr}*.`,
+      waMsgMainDate: (pin, rangoStr) =>
+        `¡Hola! Aquí tienes tu código de acceso para la *Puerta Principal*:\n\n🔑 Código teclado: *${pin}#*\n_(Marca el número seguido de # tanto para ENTRAR como para SALIR)_\n\n📅 Válido: *${rangoStr}*.`,
       waMsgMainWeekly: (pin, daysStr) =>
         `¡Hola! Aquí tienes tu código de acceso semanal para la *Puerta Principal*:\n\n🔑 Código teclado: *${pin}#*\n_(Marca el número seguido de # tanto para ENTRAR como para SALIR)_\n\n📅 Días autorizados: *${daysStr}* (todo el día).`,
       waMsgMainPerm: (pin) =>
@@ -520,15 +556,41 @@
   let logs = JSON.parse(localStorage.getItem("pwa_logs") || "[]");
   let ioLogs = JSON.parse(localStorage.getItem("pwa_io_logs") || "[]");
   let stateUpdatedAt = Number(localStorage.getItem("pwa_state_ts") || "0");
-  let lastEspState = null;
+  let espSyncTs = Number(localStorage.getItem("pwa_esp_sync_ts") || "0");
   let mainDoorOpen = false;
   let selectedDaysMask = 0;
   let currentLogTab = "io";
   let client = null;
   let adminBuffer = "";
 
-  function isPin4(pin) {
-    return /^\d{4}$/.test(String(pin || "").trim());
+  function isPin4(pin) { return /^\d{4}$/.test(String(pin || "").trim()); }
+
+  function initCalendarDefaults() {
+    const now = new Date();
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, "0");
+    const dd = String(now.getDate()).padStart(2, "0");
+    document.getElementById("inpDate").value = `${yyyy}-${mm}-${dd}`;
+
+    const h1 = String(now.getHours()).padStart(2, "0");
+    const m1 = String(now.getMinutes()).padStart(2, "0");
+    const endDate = new Date(now.getTime() + 2 * 3600 * 1000);
+    const h2 = endDate.getDate() !== now.getDate() ? "23" : String(endDate.getHours()).padStart(2, "0");
+    const m2 = endDate.getDate() !== now.getDate() ? "59" : String(endDate.getMinutes()).padStart(2, "0");
+
+    document.getElementById("inpStartTime").value = `${h1}:${m1}`;
+    document.getElementById("inpEndTime").value = `${h2}:${m2}`;
+  }
+
+  function onModeChange() {
+    const mode = document.getElementById("selMode").value;
+    document.getElementById("calendarBox").style.display = mode === "date" ? "block" : "none";
+    document.getElementById("daysPicker").classList.toggle("show", mode === "weekly");
+  }
+
+  function onFullDayChange() {
+    const full = document.getElementById("chkFullDay").checked;
+    document.getElementById("timeRangeRow").style.display = full ? "none" : "grid";
   }
 
   function getDestinoNombre(boxNum) {
@@ -547,24 +609,30 @@
     if (mins < 60) return `${mins} min`;
     const horas = Math.floor(mins / 60);
     const remMins = mins % 60;
-    if (horas < 24) return remMins > 0 ? `${horas}h ${remMins}m` : (horas === 1 ? "1 hora" : (lang === "ca" ? `${horas} hores` : `${horas} horas`));
-    const dias = Math.round(horas / 24);
-    return dias === 1 ? (lang === "ca" ? "1 dia" : "1 día") : (lang === "ca" ? `${dias} dies` : `${dias} días`);
+    return remMins > 0 ? `${horas}h ${remMins}m` : `${horas}h`;
+  }
+
+  function formatearRangoFecha(inicioSec, finSec) {
+    const d1 = new Date(inicioSec * 1000);
+    const d2 = new Date(finSec * 1000);
+    const loc = lang === "ca" ? "ca-ES" : "es-ES";
+    const dia = d1.toLocaleDateString(loc, { day: "2-digit", month: "2-digit" });
+    const h1 = d1.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" });
+    const h2 = d2.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" });
+    if (h1 === "00:00" && h2 === "23:59") return `${dia} (24h)`;
+    return `${dia} · ${h1}–${h2}`;
   }
 
   function getHorarioCorto(acc) {
     if (!acc) return "";
-    if (acc.diasMask && acc.diasMask > 0) {
-      return formatearDiasMask(acc.diasMask, false);
-    }
-    const durSeg = acc.duracion || (acc.fin - acc.inicio);
-    if (durSeg > 365 * 86400) return I18N[lang].planFixed;
-    return formatearDuracion(durSeg);
-  }
-
-  function onDurationChange() {
-    const isWeekly = document.getElementById("selDuration").value === "weekly";
-    document.getElementById("daysPicker").classList.toggle("show", isWeekly);
+    if (acc.diasMask && acc.diasMask > 0) return formatearDiasMask(acc.diasMask, false);
+    if ((acc.fin - acc.inicio) > 365 * 86400) return I18N[lang].planFixed;
+    const d1 = new Date(acc.inicio * 1000);
+    const d2 = new Date(acc.fin * 1000);
+    const h1 = d1.toTimeString().slice(0, 5);
+    const h2 = d2.toTimeString().slice(0, 5);
+    if (h1 === "00:00" && h2 === "23:59") return "24h";
+    return `${h1}-${h2}`;
   }
 
   function toggleDayBit(dayBit) {
@@ -573,8 +641,7 @@
   }
 
   function renderDaysPicker() {
-    const grid = document.getElementById("daysGrid");
-    grid.innerHTML = DAY_ORDER.map(d => {
+    document.getElementById("daysGrid").innerHTML = DAY_ORDER.map(d => {
       const act = (selectedDaysMask & (1 << d)) !== 0;
       return `<button type="button" class="day-btn ${act ? "active" : ""}" onclick="toggleDayBit(${d})">${DAY_LABELS[lang][d]}</button>`;
     }).join("");
@@ -640,6 +707,13 @@
     document.getElementById("lockScreen").style.display = "none";
   }
 
+  function renderSyncBadge() {
+    const badge = document.getElementById("syncPendBadge");
+    if (!badge) return;
+    const pending = stateUpdatedAt > 0 && espSyncTs < stateUpdatedAt;
+    badge.style.display = pending ? "inline-block" : "none";
+  }
+
   function publicarEstadoNube() {
     if (!client || !client.connected) return;
     stateUpdatedAt = Date.now();
@@ -647,14 +721,15 @@
     client.publish(TOPIC_STATE, JSON.stringify({
       updatedAt: stateUpdatedAt, accesos, sistemaBloqueado, boxBloqueado, boxStats, ioLogs: ioLogs.slice(0, 30)
     }), { qos: 1, retain: true });
+    renderSyncBadge();
   }
 
   function aplicarEstadoNube(snapshot) {
     if (!snapshot || !Array.isArray(snapshot.accesos)) return;
     const remoteTs = Number(snapshot.updatedAt || 0);
-    if (remoteTs > 0 && remoteTs === stateUpdatedAt) return;
+    if (remoteTs <= stateUpdatedAt) return;
 
-    stateUpdatedAt = remoteTs || Date.now();
+    stateUpdatedAt = remoteTs;
     accesos = snapshot.accesos;
     sistemaBloqueado = Boolean(snapshot.sistemaBloqueado);
     if (Array.isArray(snapshot.boxBloqueado)) {
@@ -671,27 +746,27 @@
     }
 
     localStorage.setItem("pwa_state_ts", String(stateUpdatedAt));
-    if (lastEspState) {
-      aplicarEstadoESP32(lastEspState);
-    } else {
-      saveState();
-      renderPins();
-      renderIOLogs();
-    }
+    saveState();
+    renderSyncBadge();
+    renderPins();
+    renderIOLogs();
   }
 
-  // Fusiona la verdad real del ESP32 (NVS) conservando nombres (nota) y horarios de la app
   function aplicarEstadoESP32(esp) {
     if (!esp || !Array.isArray(esp.lista)) return;
-    lastEspState = esp;
-
-    if (typeof esp.sysLock === "boolean") {
-      sistemaBloqueado = esp.sysLock;
+    const rTs = Number(esp.syncTs || 0);
+    if (rTs > espSyncTs) {
+      espSyncTs = rTs;
+      localStorage.setItem("pwa_esp_sync_ts", String(espSyncTs));
     }
+    renderSyncBadge();
+
+    // Si el ESP32 está atrasado (estaba apagado), NO pisar los cambios nuevos de la web
+    if (stateUpdatedAt > 0 && espSyncTs < stateUpdatedAt) return;
+
+    if (typeof esp.sysLock === "boolean") sistemaBloqueado = esp.sysLock;
     if (Array.isArray(esp.boxLock) && esp.boxLock.length >= 6) {
-      for (let i = 1; i <= 6; i++) {
-        boxBloqueado[i] = Boolean(esp.boxLock[i - 1]);
-      }
+      for (let i = 1; i <= 6; i++) boxBloqueado[i] = Boolean(esp.boxLock[i - 1]);
     }
 
     accesos = esp.lista.map(item => {
@@ -760,7 +835,6 @@
     const pinStr = String(ev.detalle || "").trim();
     const boxNum = Number(ev.box || 0);
 
-    // Autocompletar casilla PIN/Clauer al pasar un llavero RFID no asignado (5-10 dígitos)
     if (ev.tipo === "denegado_invalido" && /^\d{5,10}$/.test(pinStr)) {
       const inp = document.getElementById("inpPin");
       if (inp) {
@@ -779,15 +853,9 @@
       if (acc) {
         if (ev.tipo === "entrada") {
           acc.dentro = true;
+          acc.usado = true;
           acc.horaEntrada = hora;
           acc.tsEntrada = ahoraSec;
-          if (ev.primerUso && !acc.usado) {
-            acc.usado = true;
-            if (!acc.diasMask) {
-              acc.inicio = ahoraSec;
-              acc.fin = ev.fin ? Number(ev.fin) : (ahoraSec + (acc.duracion || 86400));
-            }
-          }
         } else {
           if (acc.tsEntrada && ahoraSec > acc.tsEntrada) {
             estanciaTxt = formatearDuracion(ahoraSec - acc.tsEntrada);
@@ -800,34 +868,17 @@
 
       if (boxNum >= 1 && boxNum <= 6) {
         const prev = boxStats[boxNum] || {};
-        if (ev.tipo === "entrada") {
-          boxStats[boxNum] = {
-            pin: pinStr,
-            nombre: acc && acc.nota ? acc.nota : "",
-            entrada: hora,
-            salida: "",
-            dentro: true
-          };
-        } else {
-          boxStats[boxNum] = {
-            pin: pinStr,
-            nombre: acc && acc.nota ? acc.nota : (prev.nombre || ""),
-            entrada: (prev.pin === pinStr && prev.entrada) ? prev.entrada : "—",
-            salida: hora,
-            dentro: false
-          };
-        }
+        boxStats[boxNum] = {
+          pin: pinStr,
+          nombre: acc && acc.nota ? acc.nota : (prev.nombre || ""),
+          entrada: ev.tipo === "entrada" ? hora : ((prev.pin === pinStr && prev.entrada) ? prev.entrada : "—"),
+          salida: ev.tipo === "salida" ? hora : "",
+          dentro: ev.tipo === "entrada"
+        };
         localStorage.setItem("pwa_box_stats", JSON.stringify(boxStats));
       }
 
-      ioLogs.unshift({
-        tipo: ev.tipo,
-        nombre,
-        pin: pinStr,
-        box: boxNum,
-        hora: `${fechaCorta} ${hora}`,
-        estancia: estanciaTxt
-      });
+      ioLogs.unshift({ tipo: ev.tipo, nombre, pin: pinStr, box: boxNum, hora: `${fechaCorta} ${hora}`, estancia: estanciaTxt });
       if (ioLogs.length > 40) ioLogs.pop();
       localStorage.setItem("pwa_io_logs", JSON.stringify(ioLogs));
 
@@ -858,11 +909,7 @@
     const isErr = ev.tipo.startsWith("denegado");
     const isOk = ev.tipo === "entrada" || ev.tipo === "salida" || ev.tipo.includes("abre") || ev.tipo === "online";
     const destLog = boxNum ? `(${boxNum === 6 ? "Gimnàs" : "Box " + boxNum})` : "";
-    logs.unshift({
-      hora: horaFull,
-      texto: `${ev.tipo} ${destLog} — ${pinStr}`,
-      cls: isErr ? "err" : (isOk ? "ok" : "")
-    });
+    logs.unshift({ hora: horaFull, texto: `${ev.tipo} ${destLog} — ${pinStr}`, cls: isErr ? "err" : (isOk ? "ok" : "") });
     if (logs.length > 40) logs.pop();
     localStorage.setItem("pwa_logs", JSON.stringify(logs));
     renderLogs();
@@ -875,43 +922,65 @@
     document.getElementById("inpPin").value = pin;
   }
 
+  function isAccesoActivoAhora(a, ahoraSec, hoyBit) {
+    if (a.diasMask && a.diasMask > 0) return (a.diasMask & hoyBit) !== 0;
+    return ahoraSec >= a.inicio && ahoraSec <= a.fin;
+  }
+
   function isBoxOcupado(boxNum) {
     if (boxNum < 1 || boxNum > 6) return false;
     const ahoraSec = Math.floor(Date.now() / 1000);
     const hoyBit = 1 << (new Date().getDay());
-    return accesos.some(a => a.box === boxNum && (a.diasMask ? ((a.diasMask & hoyBit) !== 0) : (ahoraSec <= a.fin)));
+    return accesos.some(a => a.box === boxNum && isAccesoActivoAhora(a, ahoraSec, hoyBit));
   }
 
   function crearAcceso() {
     const box = parseInt(document.getElementById("selBox").value, 10);
-    const durVal = document.getElementById("selDuration").value;
+    const mode = document.getElementById("selMode").value;
     const nota = document.getElementById("inpNote").value.trim().slice(0, 22);
     const pin = document.getElementById("inpPin").value.trim();
 
     if (!/^\d{4,10}$/.test(pin)) { showToast("PIN / Clauer: 4-10 dígits"); return; }
 
+    const ahoraSec = Math.floor(Date.now() / 1000);
+    let inicioSec = ahoraSec - 60;
+    let finSec = ahoraSec + 315360000; // 10 anys
     let diasMask = 0;
-    let mins = 1440;
-    if (durVal === "weekly") {
+
+    if (mode === "weekly") {
       if (selectedDaysMask === 0) { showToast(I18N[lang].errNoDays); return; }
       diasMask = selectedDaysMask;
-      mins = 5256000;
-    } else {
-      mins = parseInt(durVal, 10);
-    }
+    } else if (mode === "date") {
+      const dateStr = document.getElementById("inpDate").value;
+      const fullDay = document.getElementById("chkFullDay").checked;
+      const t1 = fullDay ? "00:00" : document.getElementById("inpStartTime").value;
+      const t2 = fullDay ? "23:59" : document.getElementById("inpEndTime").value;
+      if (!dateStr || !t1 || !t2) { showToast(I18N[lang].errBadTime); return; }
 
-    if (box >= 1 && isBoxOcupado(box)) {
-      if (!confirm(I18N[lang].confirmBusyBox(getDestinoNombre(box)))) return;
-    }
+      inicioSec = Math.floor(new Date(`${dateStr}T${t1}:00`).getTime() / 1000);
+      finSec = Math.floor(new Date(`${dateStr}T${t2}:59`).getTime() / 1000);
+      if (isNaN(inicioSec) || isNaN(finSec) || finSec <= inicioSec) {
+        showToast(I18N[lang].errBadTime);
+        return;
+      }
 
-    const ahoraSec = Math.floor(Date.now() / 1000);
-    const duracionSec = mins * 60;
-    const finInicialSec = (diasMask > 0) ? (ahoraSec + 315360000) : ((box >= 1) ? (ahoraSec + 7 * 86400) : (ahoraSec + duracionSec));
+      if (box >= 1) {
+        const solapa = accesos.find(a =>
+          a.box === box && String(a.pin) !== pin && !a.diasMask &&
+          (a.fin - a.inicio) <= 365 * 86400 &&
+          inicioSec < a.fin && finSec > a.inicio
+        );
+        if (solapa) {
+          const nomSolapa = solapa.nota || solapa.pin;
+          if (!confirm(I18N[lang].confirmOverlap(getDestinoNombre(box), nomSolapa))) return;
+        }
+      }
+    }
 
     accesos = accesos.filter(a => String(a.pin) !== pin);
     accesos.unshift({
-      pin, box, inicio: ahoraSec - 60, fin: finInicialSec, duracion: duracionSec,
-      usado: false, diasMask, dentro: false, horaEntrada: "", horaSalida: "", tsEntrada: 0, nota
+      pin, box, inicio: inicioSec, fin: finSec, duracion: finSec - inicioSec,
+      usado: true, diasMask, dentro: false, horaEntrada: "", horaSalida: "", tsEntrada: 0, nota
     });
 
     document.getElementById("inpNote").value = "";
@@ -935,13 +1004,19 @@
   }
 
   function syncListaConESP32() {
+    publicarEstadoNube(); // actualiza stateUpdatedAt y TOPIC_STATE
     const payloadLista = accesos.map(a => ({
       pin: String(a.pin), box: a.box, inicio: a.inicio, fin: a.fin,
-      duracion: a.duracion || (a.fin - a.inicio), usado: a.usado,
+      duracion: a.duracion || (a.fin - a.inicio), usado: true,
       diasMask: a.diasMask || 0, dentro: Boolean(a.dentro), ultMov: a.tsEntrada || 0
     }));
-    publicarEstadoNube();
-    if (publishCmd({ cmd: "sync_codigos", lista: payloadLista })) showToast(I18N[lang].toastSynced);
+    if (client && client.connected) {
+      // Buzón retenido en EMQX: el ESP32 lo recoge al instante o al volver a encenderse
+      client.publish(TOPIC_SYNC, JSON.stringify({ ts: stateUpdatedAt, lista: payloadLista }), { qos: 1, retain: true });
+      showToast(I18N[lang].toastSynced);
+    } else {
+      showToast("MQTT offline");
+    }
   }
 
   function activarPortalWiFi() {
@@ -954,36 +1029,25 @@
   function enviarWhatsApp(pin) {
     const acc = accesos.find(a => String(a.pin) === String(pin));
     if (!acc) return;
-
-    const durSeg = acc.duracion || (acc.fin - acc.inicio);
+    const esPermanent = !acc.diasMask && (acc.fin - acc.inicio) > 365 * 86400;
     let text = "";
 
     if (acc.box === 0) {
-      if (!isPin4(acc.pin)) return; // En Porta Principal solo PINs de 4 dígitos
-      if (acc.diasMask > 0) {
-        text = I18N[lang].waMsgMainWeekly(acc.pin, formatearDiasMask(acc.diasMask, true));
-      } else if (durSeg > 365 * 86400) {
-        text = I18N[lang].waMsgMainPerm(acc.pin);
-      } else {
-        text = I18N[lang].waMsgMain(acc.pin, formatearDuracion(durSeg));
-      }
+      if (!isPin4(acc.pin)) return;
+      if (acc.diasMask > 0) text = I18N[lang].waMsgMainWeekly(acc.pin, formatearDiasMask(acc.diasMask, true));
+      else if (esPermanent) text = I18N[lang].waMsgMainPerm(acc.pin);
+      else text = I18N[lang].waMsgMainDate(acc.pin, formatearRangoFecha(acc.inicio, acc.fin));
     } else {
       const destClean = acc.box === 6 ? (lang === "ca" ? "el Gimnàs" : "el Gimnasio") : `el Box ${acc.box}`;
-      if (acc.diasMask > 0) {
-        text = I18N[lang].waMsgWeekly(destClean, acc.pin, formatearDiasMask(acc.diasMask, true));
-      } else {
-        text = I18N[lang].waMsg(destClean, acc.pin, formatearDuracion(durSeg));
-      }
+      if (acc.diasMask > 0) text = I18N[lang].waMsgWeekly(destClean, acc.pin, formatearDiasMask(acc.diasMask, true));
+      else if (esPermanent) text = I18N[lang].waMsgDate(destClean, acc.pin, I18N[lang].permanentText);
+      else text = I18N[lang].waMsgDate(destClean, acc.pin, formatearRangoFecha(acc.inicio, acc.fin));
     }
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
   }
 
-  function cmdAbrirPrincipal() {
-    if (publishCmd({ cmd: "abrir_principal" })) showToast(I18N[lang].toastSent);
-  }
-  function cmdAbrirBox(box) {
-    if (publishCmd({ cmd: "abrir_box", box })) showToast(`${getDestinoNombre(box)}: ${I18N[lang].toastSent}`);
-  }
+  function cmdAbrirPrincipal() { if (publishCmd({ cmd: "abrir_principal" })) showToast(I18N[lang].toastSent); }
+  function cmdAbrirBox(box) { if (publishCmd({ cmd: "abrir_box", box })) showToast(`${getDestinoNombre(box)}: ${I18N[lang].toastSent}`); }
   function toggleSystemLock() {
     sistemaBloqueado = !sistemaBloqueado;
     saveState(); renderSecurity(); publicarEstadoNube();
@@ -1012,7 +1076,6 @@
     const t = I18N[lang];
     const panel = document.getElementById("mainDoorPanel");
     if (!panel) return;
-
     const ahoraSec = Math.floor(Date.now() / 1000);
     const mainList = accesos.filter(a => a.box === 0);
     const insideCount = mainList.filter(a => a.dentro).length;
@@ -1022,6 +1085,7 @@
       rowsHtml = mainList.map(a => {
         const esPin = isPin4(a.pin);
         const esSemanal = (a.diasMask && a.diasMask > 0);
+        const futuro = !esSemanal && (ahoraSec < a.inicio);
         const caducado = !esSemanal && (ahoraSec > a.fin);
         const nombre = a.nota ? a.nota : (esPin ? `PIN ${a.pin}` : a.pin);
         const tipoHtml = esPin
@@ -1032,6 +1096,7 @@
 
         let statusBadge = `<span class="badge badge-pend">${t.boxBusy}</span>`;
         if (a.dentro) statusBadge = `<span class="badge badge-ok">${t.boxInside}</span>`;
+        else if (futuro) statusBadge = `<span class="badge badge-week">${t.statusScheduled}</span>`;
         else if (caducado) statusBadge = `<span class="badge badge-lock">${t.statusExpired}</span>`;
 
         return `
@@ -1046,9 +1111,7 @@
       }).join("");
     }
 
-    const insideBadge = insideCount > 0
-      ? `<span class="badge badge-ok">${insideCount} ${t.boxInside}</span>`
-      : "";
+    const insideBadge = insideCount > 0 ? `<span class="badge badge-ok">${insideCount} ${t.boxInside}</span>` : "";
 
     panel.innerHTML = `
       <div class="main-door-card ${mainDoorOpen ? "open" : ""} ${insideCount > 0 ? "has-inside" : ""}">
@@ -1086,26 +1149,22 @@
       const ocupado = isBoxOcupado(i);
 
       const accDentro = accesos.find(a => a.box === i && a.dentro);
-      const accMov    = accesos.find(a => a.box === i && (a.horaEntrada || a.horaSalida));
-      const accActivo = accesos.find(a => a.box === i && (a.diasMask ? ((a.diasMask & hoyBit) !== 0) : (ahoraSec <= a.fin)));
-
-      const accPlan = accDentro || accActivo || (boxStats[i] && accesos.find(a => String(a.pin) === String(boxStats[i].pin)));
+      const accActivo = accesos.find(a => a.box === i && isAccesoActivoAhora(a, ahoraSec, hoyBit));
+      const accPlan = accDentro || accActivo;
       const planTxt = accPlan ? getHorarioCorto(accPlan) : "";
       const planHtml = planTxt ? `<span class="box-plan" title="${planTxt}">${planTxt}</span>` : "";
 
       let st = null;
       if (accDentro) {
         st = { pin: accDentro.pin, nombre: accDentro.nota || "", entrada: accDentro.horaEntrada || "—", salida: "—", dentro: true };
+      } else if (accActivo) {
+        const bs = (boxStats[i] && String(boxStats[i].pin) === String(accActivo.pin)) ? boxStats[i] : null;
+        st = { pin: accActivo.pin, nombre: accActivo.nota || "", entrada: bs ? bs.entrada : "—", salida: bs ? bs.salida : "—", dentro: false };
       } else if (boxStats[i] && boxStats[i].pin) {
         st = boxStats[i];
-      } else if (accMov) {
-        st = { pin: accMov.pin, nombre: accMov.nota || "", entrada: accMov.horaEntrada || "—", salida: accMov.horaSalida || "—", dentro: false };
-      } else if (accActivo) {
-        st = { pin: accActivo.pin, nombre: accActivo.nota || "", entrada: "—", salida: "—", dentro: false };
       }
 
       const usuarioDentro = Boolean(st && st.dentro);
-
       const div = document.createElement("div");
       div.className = "box-item" + (locked ? " locked" : (usuarioDentro ? " inside" : (ocupado ? " occupied" : "")));
 
@@ -1157,9 +1216,7 @@
     }
     list.innerHTML = ioLogs.map(item => {
       const isOut = item.tipo === "salida";
-      const badge = isOut
-        ? `<span class="badge badge-exit">🔵 ${t.exitWord}</span>`
-        : `<span class="badge badge-ok">🟢 ${t.entryWord}</span>`;
+      const badge = isOut ? `<span class="badge badge-exit">🔵 ${t.exitWord}</span>` : `<span class="badge badge-ok">🟢 ${t.entryWord}</span>`;
       const est = item.estancia ? ` · ${t.stayWord}: <strong>${item.estancia}</strong>` : "";
       return `
         <div class="io-row ${isOut ? "out" : ""}">
@@ -1191,25 +1248,21 @@
       const esPin = isPin4(a.pin);
       const mostrarWA = !esPuertaPrincipal || esPin;
       const esSemanal = (a.diasMask && a.diasMask > 0);
-      const durSeg = a.duracion || (a.fin - a.inicio);
-      const esPermanent = !esSemanal && durSeg > (365 * 86400);
-      const caducado = !esSemanal && (ahoraSec > a.fin);
-      const finStr = new Date(a.fin * 1000).toLocaleString(lang === "ca" ? "ca-ES" : "es-ES", {
-        day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"
-      });
+      const esPermanent = !esSemanal && (a.fin - a.inicio) > (365 * 86400);
+      const futuro = !esSemanal && !esPermanent && (ahoraSec < a.inicio);
+      const caducado = !esSemanal && !esPermanent && (ahoraSec > a.fin);
 
-      let badgeHtml = `<span class="badge badge-pend">${t.statusPending}</span>`;
+      let badgeHtml = `<span class="badge badge-ok">${t.statusActive}</span>`;
       if (a.dentro) badgeHtml = `<span class="badge badge-ok">${t.insideLabel}</span>`;
-      else if (esSemanal) badgeHtml = `<span class="badge badge-week">📅 ${t.weeklyBadge}</span>`;
+      else if (esSemanal) badgeHtml = `<span class="badge badge-week">🔁 ${t.weeklyBadge}</span>`;
       else if (caducado) badgeHtml = `<span class="badge badge-lock">${t.statusExpired}</span>`;
+      else if (futuro) badgeHtml = `<span class="badge badge-week">${t.statusScheduled}</span>`;
       else if (!esPin || esPermanent) badgeHtml = `<span class="badge badge-ok">${t.keyfobBadge}</span>`;
-      else if (a.usado) badgeHtml = `<span class="badge badge-ok">${t.statusUsed}</span>`;
 
       let validezDisplay = "";
       if (esSemanal) validezDisplay = t.weeklyText(formatearDiasMask(a.diasMask, false));
       else if (esPermanent) validezDisplay = t.permanentText;
-      else if (!esPuertaPrincipal && !a.usado && !caducado) validezDisplay = t.startsOnFirstUse(formatearDuracion(durSeg));
-      else validezDisplay = `${t.validUntil}: <strong>${finStr}</strong>`;
+      else validezDisplay = `📅 <strong>${formatearRangoFecha(a.inicio, a.fin)}</strong>`;
 
       return `
         <div class="pin-card" style="${caducado ? "opacity:0.6;" : ""}">
@@ -1232,8 +1285,7 @@
   }
 
   function renderLogs() {
-    const list = document.getElementById("logList");
-    list.innerHTML = logs.map(l => `
+    document.getElementById("logList").innerHTML = logs.map(l => `
       <div class="log-row ${l.cls}">
         <span>${l.texto}</span>
         <span style="color:var(--muted); white-space:nowrap;">${l.hora}</span>
@@ -1243,17 +1295,12 @@
 
   function clearLogs() {
     if (currentLogTab === "io") {
-      ioLogs = [];
-      boxStats = {};
+      ioLogs = []; boxStats = {};
       localStorage.setItem("pwa_io_logs", "[]");
       localStorage.setItem("pwa_box_stats", "{}");
-      renderIOLogs();
-      renderSecurity();
-      publicarEstadoNube();
+      renderIOLogs(); renderSecurity(); publicarEstadoNube();
     } else {
-      logs = [];
-      localStorage.setItem("pwa_logs", "[]");
-      renderLogs();
+      logs = []; localStorage.setItem("pwa_logs", "[]"); renderLogs();
     }
   }
 
@@ -1267,10 +1314,7 @@
       if (I18N[lang][key]) el.textContent = I18N[lang][key];
     });
     if (client && client.connected) document.getElementById("connText").textContent = I18N[lang].connected;
-    renderDaysPicker();
-    renderSecurity();
-    renderPins();
-    renderIOLogs();
+    renderDaysPicker(); renderSecurity(); renderPins(); renderIOLogs();
   }
 
   function saveState() {
@@ -1288,9 +1332,12 @@
 
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
+  initCalendarDefaults();
+  onModeChange();
   genRandomPin();
   renderDaysPicker();
   setLang(lang);
+  renderSyncBadge();
   renderLogs();
   setInterval(() => { renderPins(); }, 30000);
   initMQTT();
