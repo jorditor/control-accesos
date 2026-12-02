@@ -29,7 +29,7 @@
     body { background: var(--bg); color: var(--text); padding-bottom: 40px; }
 
     #lockScreen {
-      position: fixed; inset: 0; z-index: 100; background: var(--bg);
+      position: fixed; inset: 0; width: 100vw; height: 100dvh; z-index: 100; background: var(--bg);
       display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px;
     }
     .lock-box {
@@ -47,6 +47,7 @@
     .key-btn {
       background: var(--card-alt); color: var(--text); border: 1px solid var(--border);
       border-radius: 12px; padding: 15px 0; font-size: 1.25rem; font-weight: 700; cursor: pointer;
+      touch-action: manipulation;
     }
     .key-btn:active { background: var(--primary); }
 
@@ -607,7 +608,16 @@
     if (adminBuffer.length === 4) {
       if (adminBuffer === ADMIN_PIN) {
         sessionStorage.setItem("pwa_unlocked", "1");
-        document.getElementById("lockScreen").style.display = "none";
+        if (document.activeElement) document.activeElement.blur();
+        const lock = document.getElementById("lockScreen");
+        lock.style.pointerEvents = "none";
+        lock.style.opacity = "0";
+        setTimeout(() => {
+          lock.style.display = "none";
+          lock.style.opacity = "1";
+          lock.style.pointerEvents = "auto";
+          window.scrollTo(0, 0);
+        }, 80);
         adminBuffer = "";
         updatePinDots(false);
       } else {
