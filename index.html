@@ -194,6 +194,26 @@
     .badge-week { background: rgba(59, 130, 246, 0.25); color: #93c5fd; }
     .badge-exit { background: rgba(56, 189, 248, 0.22); color: #7dd3fc; }
 
+    .filter-bar {
+      display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px;
+    }
+    .filter-chip {
+      padding: 6px 10px; font-size: 0.75rem; font-weight: 700; border-radius: 999px;
+      background: var(--bg); color: var(--muted); border: 1px solid var(--border);
+      display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+    }
+    .filter-chip.active {
+      background: var(--primary); color: #fff; border-color: #60a5fa;
+    }
+    .filter-chip.empty { opacity: 0.42; }
+    .filter-count {
+      font-size: 0.68rem; padding: 1px 6px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14); color: inherit; font-variant-numeric: tabular-nums;
+    }
+    .filter-chip.active .filter-count {
+      background: rgba(15, 23, 42, 0.28);
+    }
+
     .pin-card {
       background: var(--card-alt); border: 1px solid var(--border); border-radius: 12px;
       padding: 12px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 8px;
@@ -379,6 +399,7 @@
         <button class="btn-ghost btn-sm" onclick="syncListaConESP32()" data-i18n="btnForceSync">↻ Reenviar</button>
       </div>
     </div>
+    <div id="pinsFilterBar" class="filter-bar"></div>
     <div id="pinsList"></div>
   </section>
 
@@ -444,7 +465,7 @@
     ca: {
       lockTitle: "Accés Administrador", lockSub: "Introdueix el PIN de gestió",
       appTitle: "Control d'Accessos", connecting: "Connectant a EMQX...",
-      connected: "Connectat", disconnected: "Desconnectat - Reconnectant...",
+      connected: "Connectat a EMQX Cloud", disconnected: "Desconnectat - Reconnectant...",
       newAccessTitle: "Nova reserva o clauer", selectBox: "Destí d'accés", accessMode: "Tipus d'accés",
       modeDate: "📅 Reserva per data", modeWeekly: "🔁 Dies de la setmana", modePerm: "♾️ Permanent (Clauer / Fix)",
       calDateLabel: "Dia i franja horària", fullDayLabel: "Dia complet (24h)",
@@ -469,6 +490,8 @@
       noActivityBox: "Sense assignar", insideLabel: "🟢 DINS",
       rfidDetected: (id) => `🏷️ Clauer detectat: ${id}`,
       activePinsTitle: "Reserves i clauers actius", btnForceSync: "↻ Reenviar",
+      filterAll: "Tots", filterGym: "🏋️ Gim", filterMain: "🚪 Entrada",
+      noPinsFilter: "Cap reserva ni clauer en aquest filtre.",
       liveEvents: "Control d'entrades i sortides", btnClear: "Netejar",
       tabIO: "🟢 Entrades / Sortides", tabTech: "⚙️ Registre tècnic",
       noIO: "Encara no hi ha moviments d'entrada o sortida.",
@@ -495,7 +518,7 @@
     es: {
       lockTitle: "Acceso Administrador", lockSub: "Introduce el PIN de gestión",
       appTitle: "Control de Accesos", connecting: "Conectando a EMQX...",
-      connected: "Conectado", disconnected: "Desconectado - Reconectando...",
+      connected: "Conectado a EMQX Cloud", disconnected: "Desconectado - Reconectando...",
       newAccessTitle: "Nueva reserva o llavero", selectBox: "Destino de acceso", accessMode: "Tipo de acceso",
       modeDate: "📅 Reserva por fecha", modeWeekly: "🔁 Días de la semana", modePerm: "♾️ Permanente (Llavero / Fijo)",
       calDateLabel: "Día y franja horaria", fullDayLabel: "Día completo (24h)",
@@ -520,6 +543,8 @@
       noActivityBox: "Sin asignar", insideLabel: "🟢 DENTRO",
       rfidDetected: (id) => `🏷️ Llavero detectado: ${id}`,
       activePinsTitle: "Reservas y llaveros activos", btnForceSync: "↻ Reenviar",
+      filterAll: "Todos", filterGym: "🏋️ Gim", filterMain: "🚪 Entrada",
+      noPinsFilter: "Ninguna reserva ni llavero en este filtro.",
       liveEvents: "Control de entradas y salidas", btnClear: "Limpiar",
       tabIO: "🟢 Entradas / Salidas", tabTech: "⚙️ Registro técnico",
       noIO: "Todavía no hay movimientos de entrada o salida.",
@@ -556,6 +581,7 @@
   let cloudUpdatedAt = Number(localStorage.getItem("pwa_cloud_ts") || "0");
   let stateUpdatedAt = Number(localStorage.getItem("pwa_state_ts") || "0");
   let espSyncTs = Number(localStorage.getItem("pwa_esp_sync_ts") || "0");
+  let activePinFilter = "all";
   let mainDoorOpen = false;
   let selectedDaysMask = 0;
   let currentLogTab = "io";
@@ -649,6 +675,11 @@
   function toggleMainDoorPanel() {
     mainDoorOpen = !mainDoorOpen;
     renderMainDoorPanel();
+  }
+
+  function setPinFilter(val) {
+    activePinFilter = val;
+    renderPins();
   }
 
   function setLogTab(tab) {
@@ -1252,8 +1283,71 @@
     }).join("");
   }
 
+  function renderPinFilters() {
+    const bar = document.getElementById("pinsFilterBar");
+    if (!bar) return;
+    const t = I18N[lang];
+    const filtros = [
+      { id: "all", label: t.filterAll },
+      { id: 1, label: "Box 1" },
+      { id: 2, label: "Box 2" },
+      { id: 3, label: "Box 3" },
+      { id: 4, label: "Box 4" },
+      { id: 5, label: "Box 5" },
+      { id: 6, label: t.filterGym },
+      { id: 0, label: t.filterMain }
+    ];
+
+    bar.innerHTML = filtros.map(f => {
+      const count = f.id === "all" ? accesos.length : accesos.filter(a => a.box === f.id).length;
+      const isActive = activePinFilter === f.id;
+      const isEmpty = count === 0 && !isActive && f.id !== "all";
+      const arg = f.id === "all" ? "'all'" : f.id;
+      const countHtml = (count > 0 || f.id === "all") ? `<span class="filter-count">${count}</span>` : "";
+      return `<button type="button" class="filter-chip ${isActive ? "active" : ""} ${isEmpty ? "empty" : ""}" onclick="setPinFilter(${arg})">${f.label}${countHtml}</button>`;
+    }).join("");
+  }
+
+  function getSortPriority(a, ahoraSec) {
+    const esSemanal = (a.diasMask && a.diasMask > 0);
+    const esPermanent = !esSemanal && (a.fin - a.inicio) > (365 * 86400);
+    const futuro = !esSemanal && !esPermanent && (ahoraSec < a.inicio);
+    const caducado = !esSemanal && !esPermanent && (ahoraSec > a.fin);
+
+    // 1: Dins ara o reserva per data activa ara
+    if (a.dentro) return 0;
+    if (!esSemanal && !esPermanent && !futuro && !caducado) return 1;
+    // 2: Reserves programades futures (ordenades per data d'inici)
+    if (futuro) return 2;
+    // 3: Accessos setmanals
+    if (esSemanal) return 3;
+    // 4: Permanents / clauers fixos
+    if (esPermanent) return 4;
+    // 5: Caducats al final
+    return 5;
+  }
+
+  function ordenarAccesos(lista, ahoraSec) {
+    return [...lista].sort((a, b) => {
+      const pa = getSortPriority(a, ahoraSec);
+      const pb = getSortPriority(b, ahoraSec);
+      if (pa !== pb) return pa - pb;
+
+      if (pa === 1 || pa === 2) {
+        if (a.inicio !== b.inicio) return a.inicio - b.inicio;
+        return a.fin - b.fin;
+      }
+      if (pa === 5) {
+        return b.fin - a.fin; // Caducats més recents primer
+      }
+      if (a.box !== b.box) return a.box - b.box;
+      return String(a.nota || a.pin).localeCompare(String(b.nota || b.pin));
+    });
+  }
+
   function renderPins() {
     const t = I18N[lang];
+    renderPinFilters();
     const list = document.getElementById("pinsList");
     if (accesos.length === 0) {
       list.innerHTML = `<div style="color:var(--muted); font-size:0.85rem; text-align:center; padding:14px 0;">${t.noPins}</div>`;
@@ -1262,7 +1356,19 @@
     }
 
     const ahoraSec = Math.floor(Date.now() / 1000);
-    list.innerHTML = accesos.map(a => {
+    const filtrados = activePinFilter === "all"
+      ? accesos
+      : accesos.filter(a => a.box === activePinFilter);
+
+    if (filtrados.length === 0) {
+      list.innerHTML = `<div style="color:var(--muted); font-size:0.85rem; text-align:center; padding:14px 0;">${t.noPinsFilter}</div>`;
+      renderSecurity();
+      return;
+    }
+
+    const ordenados = ordenarAccesos(filtrados, ahoraSec);
+
+    list.innerHTML = ordenados.map(a => {
       const esPuertaPrincipal = (a.box === 0);
       const esPin = isPin4(a.pin);
       const mostrarWA = !esPuertaPrincipal || esPin;
