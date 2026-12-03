@@ -555,6 +555,7 @@
   let boxStats = JSON.parse(localStorage.getItem("pwa_box_stats") || "{}");
   let logs = JSON.parse(localStorage.getItem("pwa_logs") || "[]");
   let ioLogs = JSON.parse(localStorage.getItem("pwa_io_logs") || "[]");
+  let cloudUpdatedAt = Number(localStorage.getItem("pwa_cloud_ts") || "0");
   let stateUpdatedAt = Number(localStorage.getItem("pwa_state_ts") || "0");
   let espSyncTs = Number(localStorage.getItem("pwa_esp_sync_ts") || "0");
   let mainDoorOpen = false;
@@ -716,10 +717,10 @@
 
   function publicarEstadoNube() {
     if (!client || !client.connected) return;
-    stateUpdatedAt = Date.now();
-    localStorage.setItem("pwa_state_ts", String(stateUpdatedAt));
+    cloudUpdatedAt = Date.now();
+    localStorage.setItem("pwa_cloud_ts", String(cloudUpdatedAt));
     client.publish(TOPIC_STATE, JSON.stringify({
-      updatedAt: stateUpdatedAt, accesos, sistemaBloqueado, boxBloqueado, boxStats, ioLogs: ioLogs.slice(0, 30)
+      updatedAt: cloudUpdatedAt, syncTs: stateUpdatedAt, accesos, sistemaBloqueado, boxBloqueado, boxStats, ioLogs: ioLogs.slice(0, 30)
     }), { qos: 1, retain: true });
     renderSyncBadge();
   }
@@ -727,9 +728,17 @@
   function aplicarEstadoNube(snapshot) {
     if (!snapshot || !Array.isArray(snapshot.accesos)) return;
     const remoteTs = Number(snapshot.updatedAt || 0);
-    if (remoteTs <= stateUpdatedAt) return;
+    if (remoteTs <= cloudUpdatedAt) return;
 
-    stateUpdatedAt = remoteTs;
+    cloudUpdatedAt = remoteTs;
+    localStorage.setItem("pwa_cloud_ts", String(cloudUpdatedAt));
+
+    const remoteSyncTs = Number(snapshot.syncTs || 0);
+    if (remoteSyncTs > stateUpdatedAt) {
+      stateUpdatedAt = remoteSyncTs;
+      localStorage.setItem("pwa_state_ts", String(stateUpdatedAt));
+    }
+
     accesos = snapshot.accesos;
     sistemaBloqueado = Boolean(snapshot.sistemaBloqueado);
     if (Array.isArray(snapshot.boxBloqueado)) {
@@ -745,7 +754,6 @@
       localStorage.setItem("pwa_io_logs", JSON.stringify(ioLogs));
     }
 
-    localStorage.setItem("pwa_state_ts", String(stateUpdatedAt));
     saveState();
     renderSyncBadge();
     renderPins();
@@ -1004,7 +1012,9 @@
   }
 
   function syncListaConESP32() {
-    publicarEstadoNube(); // actualiza stateUpdatedAt y TOPIC_STATE
+    stateUpdatedAt = Date.now();
+    localStorage.setItem("pwa_state_ts", String(stateUpdatedAt));
+    publicarEstadoNube();
     const payloadLista = accesos.map(a => ({
       pin: String(a.pin), box: a.box, inicio: a.inicio, fin: a.fin,
       duracion: a.duracion || (a.fin - a.inicio), usado: true,
@@ -1017,6 +1027,7 @@
     } else {
       showToast("MQTT offline");
     }
+    renderSyncBadge();
   }
 
   function activarPortalWiFi() {
