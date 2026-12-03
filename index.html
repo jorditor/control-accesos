@@ -270,7 +270,7 @@
       <h1 data-i18n="appTitle">Control d'Accessos</h1>
       <div class="sub-status">
         <span id="connText" data-i18n="connecting">Connectant a EMQX...</span>
-        <span id="syncPendBadge" class="badge badge-pend" style="display:none;" data-i18n="syncPend">⏳ Pendent ESP32</span>
+        <span id="espAckBadge" class="badge badge-ok" style="display:none;"></span>
       </div>
     </div>
   </div>
@@ -445,7 +445,6 @@
       lockTitle: "Accés Administrador", lockSub: "Introdueix el PIN de gestió",
       appTitle: "Control d'Accessos", connecting: "Connectant a EMQX...",
       connected: "Connectat a EMQX Cloud", disconnected: "Desconnectat - Reconnectant...",
-      syncPend: "⏳ Pendent ESP32",
       newAccessTitle: "Nova reserva o clauer", selectBox: "Destí d'accés", accessMode: "Tipus d'accés",
       modeDate: "📅 Reserva per data", modeWeekly: "🔁 Dies de la setmana", modePerm: "♾️ Permanent (Clauer / Fix)",
       calDateLabel: "Dia i franja horària", fullDayLabel: "Dia complet (24h)",
@@ -497,7 +496,6 @@
       lockTitle: "Acceso Administrador", lockSub: "Introduce el PIN de gestión",
       appTitle: "Control de Accesos", connecting: "Conectando a EMQX...",
       connected: "Conectado a EMQX Cloud", disconnected: "Desconectado - Reconectando...",
-      syncPend: "⏳ Pendiente ESP32",
       newAccessTitle: "Nueva reserva o llavero", selectBox: "Destino de acceso", accessMode: "Tipo de acceso",
       modeDate: "📅 Reserva por fecha", modeWeekly: "🔁 Días de la semana", modePerm: "♾️ Permanente (Llavero / Fijo)",
       calDateLabel: "Día y franja horaria", fullDayLabel: "Día completo (24h)",
@@ -708,11 +706,16 @@
     document.getElementById("lockScreen").style.display = "none";
   }
 
-  function renderSyncBadge() {
-    const badge = document.getElementById("syncPendBadge");
-    if (!badge) return;
-    const pending = stateUpdatedAt > 0 && espSyncTs < stateUpdatedAt;
-    badge.style.display = pending ? "inline-block" : "none";
+  function renderSyncBadge() {}
+
+  function mostrarAckESP32(detalle) {
+    const hora = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    const badge = document.getElementById("espAckBadge");
+    if (badge) {
+      badge.textContent = `✓ ESP32 OK · ${hora}`;
+      badge.style.display = "inline-block";
+    }
+    showToast(`✅ ESP32: ${detalle}`);
   }
 
   function publicarEstadoNube() {
@@ -722,7 +725,6 @@
     client.publish(TOPIC_STATE, JSON.stringify({
       updatedAt: cloudUpdatedAt, syncTs: stateUpdatedAt, accesos, sistemaBloqueado, boxBloqueado, boxStats, ioLogs: ioLogs.slice(0, 30)
     }), { qos: 1, retain: true });
-    renderSyncBadge();
   }
 
   function aplicarEstadoNube(snapshot) {
@@ -755,7 +757,6 @@
     }
 
     saveState();
-    renderSyncBadge();
     renderPins();
     renderIOLogs();
   }
@@ -767,7 +768,6 @@
       espSyncTs = rTs;
       localStorage.setItem("pwa_esp_sync_ts", String(espSyncTs));
     }
-    renderSyncBadge();
 
     // Si el ESP32 está atrasado (estaba apagado), NO pisar los cambios nuevos de la web
     if (stateUpdatedAt > 0 && espSyncTs < stateUpdatedAt) return;
@@ -914,8 +914,17 @@
       renderSecurity();
     }
 
+    // Confirmaciones (ACK) directas desde el ESP32
+    if (ev.tipo === "abre_principal") mostrarAckESP32(lang === "ca" ? "Porta Principal oberta" : "Puerta Principal abierta");
+    else if (ev.tipo === "abre_box") mostrarAckESP32(`${getDestinoNombre(boxNum)} ${lang === "ca" ? "obert" : "abierto"}`);
+    else if (ev.tipo === "estado_bloqueo_sistema") mostrarAckESP32(sistemaBloqueado ? "SISTEMA BLOQUEADO" : "SISTEMA ACTIVO");
+    else if (ev.tipo === "estado_bloqueo_box") mostrarAckESP32(`${getDestinoNombre(boxNum)}: ${ev.detalle}`);
+    else if (ev.tipo === "ack_sync") mostrarAckESP32(lang === "ca" ? `Llista guardada (${pinStr})` : `Lista guardada (${pinStr})`);
+    else if (ev.tipo === "ack_wifi") mostrarAckESP32("Portal Wi-Fi actiu (10 min)");
+    else if (ev.tipo === "online") mostrarAckESP32("Controlador connectat");
+
     const isErr = ev.tipo.startsWith("denegado");
-    const isOk = ev.tipo === "entrada" || ev.tipo === "salida" || ev.tipo.includes("abre") || ev.tipo === "online";
+    const isOk = ev.tipo === "entrada" || ev.tipo === "salida" || ev.tipo.includes("abre") || ev.tipo === "online" || ev.tipo.startsWith("ack_");
     const destLog = boxNum ? `(${boxNum === 6 ? "Gimnàs" : "Box " + boxNum})` : "";
     logs.unshift({ hora: horaFull, texto: `${ev.tipo} ${destLog} — ${pinStr}`, cls: isErr ? "err" : (isOk ? "ok" : "") });
     if (logs.length > 40) logs.pop();
@@ -1027,7 +1036,6 @@
     } else {
       showToast("MQTT offline");
     }
-    renderSyncBadge();
   }
 
   function activarPortalWiFi() {
@@ -1348,7 +1356,6 @@
   genRandomPin();
   renderDaysPicker();
   setLang(lang);
-  renderSyncBadge();
   renderLogs();
   setInterval(() => { renderPins(); }, 30000);
   initMQTT();
