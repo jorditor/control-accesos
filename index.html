@@ -712,10 +712,10 @@
     const hora = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     const badge = document.getElementById("espAckBadge");
     if (badge) {
-      badge.textContent = `✓ ESP32 OK · ${hora}`;
+      badge.textContent = `✓ OK · ${hora}`;
       badge.style.display = "inline-block";
     }
-    showToast(`✅ ESP32: ${detalle}`);
+    showToast(`✅ OK: ${detalle}`);
   }
 
   function publicarEstadoNube() {
@@ -914,7 +914,7 @@
       renderSecurity();
     }
 
-    // Confirmaciones (ACK) directas desde el ESP32
+    // Confirmaciones (ACK) directas desde el controlador
     if (ev.tipo === "abre_principal") mostrarAckESP32(lang === "ca" ? "Porta Principal oberta" : "Puerta Principal abierta");
     else if (ev.tipo === "abre_box") mostrarAckESP32(`${getDestinoNombre(boxNum)} ${lang === "ca" ? "obert" : "abierto"}`);
     else if (ev.tipo === "estado_bloqueo_sistema") mostrarAckESP32(sistemaBloqueado ? "SISTEMA BLOQUEADO" : "SISTEMA ACTIVO");
