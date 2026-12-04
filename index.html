@@ -473,7 +473,7 @@
       pickDaysLabel: "Selecciona els dies autoritzats (24 h cada dia):",
       errNoDays: "Selecciona almenys un dia de la setmana",
       errBadTime: "L'hora de fi ha de ser posterior a la d'inici",
-      confirmOverlap: (d, nom) => `⚠️ ${d} ja té una reserva que es solapa (${nom}). Vols guardar-la igualment?`,
+      errOverlapBlock: (d, nom, horari) => `⛔ Conflicte a ${d}: ja està reservat per ${nom} (${horari}). No es pot guardar.`,
       clientLabel: "Nom client / clauer (màx. 22)", pinLabel: "Codi PIN o ID Clauer",
       btnCreateSync: "Guardar i enviar al controlador",
       remoteControl: "Obertura remota i presència",
@@ -527,7 +527,7 @@
       pickDaysLabel: "Selecciona los días autorizados (24 h cada día):",
       errNoDays: "Selecciona al menos un día de la semana",
       errBadTime: "La hora de fin debe ser posterior a la de inicio",
-      confirmOverlap: (d, nom) => `⚠️ ${d} ya tiene una reserva que se solapa (${nom}). ¿Guardar igualmente?`,
+      errOverlapBlock: (d, nom, horari) => `⛔ Conflicto en ${d}: ya está reservado por ${nom} (${horari}). No se puede guardar.`,
       clientLabel: "Nombre cliente / llavero (máx. 22)", pinLabel: "Código PIN o ID Llavero",
       btnCreateSync: "Guardar y enviar al controlador",
       remoteControl: "Apertura remota y presencia",
@@ -993,6 +993,41 @@
     return accesos.some(a => a.box === boxNum && isAccesoActivoAhora(a, ahoraSec, hoyBit));
   }
 
+  function haySolapeReserva(nuevo, existente, ahoraSec) {
+    // Solo los Boxes 1 a 5 son exclusivos (Gimnàs = 6 y Porta Principal = 0 permiten múltiples usuarios)
+    if (nuevo.box < 1 || nuevo.box > 5 || nuevo.box !== existente.box) return false;
+    if (getAccesoKey(nuevo) === getAccesoKey(existente)) return false;
+
+    const nSem = nuevo.diasMask > 0;
+    const eSem = existente.diasMask > 0;
+    const nPerm = !nSem && (nuevo.fin - nuevo.inicio) > 365 * 86400;
+    const ePerm = !eSem && (existente.fin - existente.inicio) > 365 * 86400;
+
+    // Ignorar reservas por fecha que ya estén caducadas
+    if (!eSem && !ePerm && existente.fin < ahoraSec) return false;
+
+    // Permanente en el mismo box choca con cualquier otra reserva
+    if (nPerm || ePerm) return true;
+
+    // Semanal vs Semanal: coinciden en al menos un día
+    if (nSem && eSem) return (nuevo.diasMask & existente.diasMask) !== 0;
+
+    // Fecha vs Fecha: se cruzan las franjas horarias
+    if (!nSem && !eSem) return nuevo.inicio < existente.fin && nuevo.fin > existente.inicio;
+
+    // Semanal vs Fecha (en ambos sentidos)
+    const sem = nSem ? nuevo : existente;
+    const fec = nSem ? existente : nuevo;
+    const diaBit = 1 << new Date(fec.inicio * 1000).getDay();
+    return (sem.diasMask & diaBit) !== 0;
+  }
+
+  function describirHorarioConflicto(acc) {
+    if (acc.diasMask && acc.diasMask > 0) return formatearDiasMask(acc.diasMask, false);
+    if ((acc.fin - acc.inicio) > 365 * 86400) return I18N[lang].permanentText;
+    return formatearRangoFecha(acc.inicio, acc.fin);
+  }
+
   function crearAcceso() {
     const box = parseInt(document.getElementById("selBox").value, 10);
     const mode = document.getElementById("selMode").value;
@@ -1022,24 +1057,23 @@
         showToast(I18N[lang].errBadTime);
         return;
       }
-
-      if (box >= 1) {
-        const solapa = accesos.find(a =>
-          a.box === box && !a.diasMask &&
-          (a.fin - a.inicio) <= 365 * 86400 &&
-          inicioSec < a.fin && finSec > a.inicio
-        );
-        if (solapa) {
-          const nomSolapa = solapa.nota || solapa.pin;
-          if (!confirm(I18N[lang].confirmOverlap(getDestinoNombre(box), nomSolapa))) return;
-        }
-      }
     }
 
     const nuevoAcceso = {
       pin, box, inicio: inicioSec, fin: finSec, duracion: finSec - inicioSec,
       usado: true, diasMask, dentro: false, horaEntrada: "", horaSalida: "", tsEntrada: 0, nota
     };
+
+    // Bloqueo estricto de solapes en Boxes 1 a 5 (Gimnàs y Porta Principal sí permiten compartir)
+    if (box >= 1 && box <= 5) {
+      const solapa = accesos.find(a => haySolapeReserva(nuevoAcceso, a, ahoraSec));
+      if (solapa) {
+        const nomSolapa = solapa.nota || solapa.pin;
+        alert(I18N[lang].errOverlapBlock(getDestinoNombre(box), nomSolapa, describirHorarioConflicto(solapa)));
+        return;
+      }
+    }
+
     const nuevaKey = getAccesoKey(nuevoAcceso);
 
     // Solo sustituye si es un duplicado exacto (mismo PIN, mismo destino y mismo horario)
