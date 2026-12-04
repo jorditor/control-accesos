@@ -221,8 +221,8 @@
     .pin-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
     .pin-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.2rem; font-weight: 800; letter-spacing: 0.06em; color: #fff; }
     .pin-meta { font-size: 0.8rem; color: var(--muted); line-height: 1.4; }
-    .pin-actions { display: flex; gap: 8px; margin-top: 2px; }
-    .pin-actions button { flex: 1; }
+    .pin-actions { display: flex; gap: 6px; margin-top: 2px; flex-wrap: wrap; }
+    .pin-actions button { flex: 1; min-width: 90px; }
 
     .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
     .tab-btn {
@@ -307,7 +307,7 @@
 <div class="container">
 
   <!-- 1. GENERAR NOU ACCÉS / RESERVA CALENDARI -->
-  <section class="card">
+  <section id="newAccessCard" class="card">
     <div class="card-title" data-i18n="newAccessTitle">Nova reserva o clauer</div>
     <div class="form-row">
       <div>
@@ -500,10 +500,11 @@
       statusScheduled: "📅 Programat", statusActive: "Actiu ara", statusExpired: "Caducat",
       weeklyText: (daysStr) => `Cada setmana: ${daysStr}`,
       permanentText: "Accés permanent",
-      btnWhatsApp: "Enviar WhatsApp", btnRevoke: "Revocar",
+      btnWhatsApp: "WhatsApp", btnCopyPin: "Copiar PIN", btnRevoke: "Revocar",
+      toastCopied: (pin) => `📋 PIN ${pin} copiat: tria el nou dia i hora`,
       toastSent: "Ordre enviada al controlador",
       toastSynced: "Guardat i enviat (sincronització automàtica)",
-      confirmRevoke: "Vols eliminar aquest accés immediatament?",
+      confirmRevoke: "Vols eliminar aquesta reserva immediatament?",
       waMsgDate: (destName, pin, rangoStr) =>
         `Hola! Aquí tens el teu codi d'accés per a *${destName}*:\n\n🔑 Codi teclat: *${pin}#*\n_(Marca el número seguit de # tant per ENTRAR com per SORTIR)_\n\n🚪 Aquest codi obre la *Porta Principal* i *${destName}*.\n📅 Vàlid: *${rangoStr}*.`,
       waMsgWeekly: (destName, pin, daysStr) =>
@@ -553,10 +554,11 @@
       statusScheduled: "📅 Programado", statusActive: "Activo ahora", statusExpired: "Caducado",
       weeklyText: (daysStr) => `Cada semana: ${daysStr}`,
       permanentText: "Acceso permanente",
-      btnWhatsApp: "Enviar WhatsApp", btnRevoke: "Revocar",
+      btnWhatsApp: "WhatsApp", btnCopyPin: "Copiar PIN", btnRevoke: "Revocar",
+      toastCopied: (pin) => `📋 PIN ${pin} copiado: elige el nuevo día y hora`,
       toastSent: "Orden enviada al controlador",
       toastSynced: "Guardado y enviado (sincronización automática)",
-      confirmRevoke: "¿Quieres eliminar este acceso inmediatamente?",
+      confirmRevoke: "¿Quieres eliminar esta reserva inmediatamente?",
       waMsgDate: (destName, pin, rangoStr) =>
         `¡Hola! Aquí tienes tu código de acceso para *${destName}*:\n\n🔑 Código teclado: *${pin}#*\n_(Marca el número seguido de # tanto para ENTRAR como para SALIR)_\n\n🚪 Este código abre la *Puerta Principal* y *${destName}*.\n📅 Válido: *${rangoStr}*.`,
       waMsgWeekly: (destName, pin, daysStr) =>
@@ -587,6 +589,11 @@
   let currentLogTab = "io";
   let client = null;
   let adminBuffer = "";
+
+  // Clave única por reserva (permite múltiples reservas en distintos días con el mismo PIN)
+  function getAccesoKey(a) {
+    return `${String(a.pin)}|${Number(a.box || 0)}|${Number(a.inicio || 0)}|${Number(a.fin || 0)}|${Number(a.diasMask || 0)}`;
+  }
 
   function isPin4(pin) { return /^\d{4}$/.test(String(pin || "").trim()); }
 
@@ -809,7 +816,8 @@
     }
 
     accesos = esp.lista.map(item => {
-      const prev = accesos.find(a => String(a.pin) === String(item.pin));
+      const k = getAccesoKey(item);
+      const prev = accesos.find(a => getAccesoKey(a) === k) || accesos.find(a => String(a.pin) === String(item.pin));
       return {
         pin: String(item.pin),
         box: Number(item.box || 0),
@@ -868,6 +876,7 @@
 
   function procesarEventoESP32(ev) {
     const ahoraSec = Math.floor(Date.now() / 1000);
+    const hoyBit = 1 << (new Date().getDay());
     const hora = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     const horaFull = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     const fechaCorta = new Date().toLocaleDateString(lang === "ca" ? "ca-ES" : "es-ES", { day: "2-digit", month: "2-digit" });
@@ -885,7 +894,9 @@
     }
 
     if ((ev.tipo === "entrada" || ev.tipo === "salida") && pinStr) {
-      let acc = accesos.find(a => String(a.pin) === pinStr);
+      let acc = accesos.find(a => String(a.pin) === pinStr && a.box === boxNum && isAccesoActivoAhora(a, ahoraSec, hoyBit))
+             || accesos.find(a => String(a.pin) === pinStr && a.box === boxNum)
+             || accesos.find(a => String(a.pin) === pinStr);
       let nombre = acc && acc.nota ? acc.nota : `PIN ${pinStr}`;
       let estanciaTxt = "";
 
@@ -1014,7 +1025,7 @@
 
       if (box >= 1) {
         const solapa = accesos.find(a =>
-          a.box === box && String(a.pin) !== pin && !a.diasMask &&
+          a.box === box && !a.diasMask &&
           (a.fin - a.inicio) <= 365 * 86400 &&
           inicioSec < a.fin && finSec > a.inicio
         );
@@ -1025,11 +1036,15 @@
       }
     }
 
-    accesos = accesos.filter(a => String(a.pin) !== pin);
-    accesos.unshift({
+    const nuevoAcceso = {
       pin, box, inicio: inicioSec, fin: finSec, duracion: finSec - inicioSec,
       usado: true, diasMask, dentro: false, horaEntrada: "", horaSalida: "", tsEntrada: 0, nota
-    });
+    };
+    const nuevaKey = getAccesoKey(nuevoAcceso);
+
+    // Solo sustituye si es un duplicado exacto (mismo PIN, mismo destino y mismo horario)
+    accesos = accesos.filter(a => getAccesoKey(a) !== nuevaKey);
+    accesos.unshift(nuevoAcceso);
 
     document.getElementById("inpNote").value = "";
     genRandomPin();
@@ -1038,13 +1053,34 @@
     syncListaConESP32();
   }
 
-  function revocarPin(pin) {
+  function copiarParaNuevaReserva(key) {
+    const acc = accesos.find(a => getAccesoKey(a) === key);
+    if (!acc) return;
+
+    document.getElementById("selBox").value = String(acc.box);
+    document.getElementById("selMode").value = "date";
+    onModeChange();
+    document.getElementById("inpNote").value = acc.nota || "";
+    const inpPin = document.getElementById("inpPin");
+    inpPin.value = acc.pin;
+    inpPin.classList.add("rfid-flash");
+    setTimeout(() => inpPin.classList.remove("rfid-flash"), 2000);
+
+    const card = document.getElementById("newAccessCard");
+    if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+    showToast(I18N[lang].toastCopied(acc.pin));
+  }
+
+  function revocarPin(key) {
     if (!confirm(I18N[lang].confirmRevoke)) return;
-    const eliminado = accesos.find(a => String(a.pin) === String(pin));
-    accesos = accesos.filter(a => String(a.pin) !== String(pin));
-    if (eliminado && boxStats[eliminado.box] && String(boxStats[eliminado.box].pin) === String(pin)) {
-      delete boxStats[eliminado.box];
-      localStorage.setItem("pwa_box_stats", JSON.stringify(boxStats));
+    const eliminado = accesos.find(a => getAccesoKey(a) === key);
+    accesos = accesos.filter(a => getAccesoKey(a) !== key);
+    if (eliminado && boxStats[eliminado.box] && String(boxStats[eliminado.box].pin) === String(eliminado.pin)) {
+      const quedanConMismoPin = accesos.some(a => a.box === eliminado.box && String(a.pin) === String(eliminado.pin));
+      if (!quedanConMismoPin) {
+        delete boxStats[eliminado.box];
+        localStorage.setItem("pwa_box_stats", JSON.stringify(boxStats));
+      }
     }
     saveState();
     renderPins();
@@ -1076,8 +1112,8 @@
     if (publishCmd({ cmd: "activar_portal_wifi" })) showToast("Wi-Fi AP: Accessos-Local-Config (192.168.4.1)");
   }
 
-  function enviarWhatsApp(pin) {
-    const acc = accesos.find(a => String(a.pin) === String(pin));
+  function enviarWhatsApp(key) {
+    const acc = accesos.find(a => getAccesoKey(a) === key);
     if (!acc) return;
     const esPermanent = !acc.diasMask && (acc.fin - acc.inicio) > 365 * 86400;
     let text = "";
@@ -1314,16 +1350,11 @@
     const futuro = !esSemanal && !esPermanent && (ahoraSec < a.inicio);
     const caducado = !esSemanal && !esPermanent && (ahoraSec > a.fin);
 
-    // 1: Dins ara o reserva per data activa ara
     if (a.dentro) return 0;
     if (!esSemanal && !esPermanent && !futuro && !caducado) return 1;
-    // 2: Reserves programades futures (ordenades per data d'inici)
     if (futuro) return 2;
-    // 3: Accessos setmanals
     if (esSemanal) return 3;
-    // 4: Permanents / clauers fixos
     if (esPermanent) return 4;
-    // 5: Caducats al final
     return 5;
   }
 
@@ -1338,7 +1369,7 @@
         return a.fin - b.fin;
       }
       if (pa === 5) {
-        return b.fin - a.fin; // Caducats més recents primer
+        return b.fin - a.fin;
       }
       if (a.box !== b.box) return a.box - b.box;
       return String(a.nota || a.pin).localeCompare(String(b.nota || b.pin));
@@ -1369,6 +1400,7 @@
     const ordenados = ordenarAccesos(filtrados, ahoraSec);
 
     list.innerHTML = ordenados.map(a => {
+      const key = getAccesoKey(a);
       const esPuertaPrincipal = (a.box === 0);
       const esPin = isPin4(a.pin);
       const mostrarWA = !esPuertaPrincipal || esPin;
@@ -1400,8 +1432,9 @@
           </div>
           <div class="pin-meta">${a.nota ? `<strong>${a.nota}</strong> · ` : ""}${validezDisplay}</div>
           <div class="pin-actions">
-            ${mostrarWA ? `<button class="btn-wa btn-sm" onclick="enviarWhatsApp('${a.pin}')">📲 ${t.btnWhatsApp}</button>` : ""}
-            <button class="btn-ghost btn-sm" style="color:#fca5a5;" onclick="revocarPin('${a.pin}')">🗑 ${t.btnRevoke}</button>
+            ${mostrarWA ? `<button class="btn-wa btn-sm" onclick="enviarWhatsApp('${key}')">📲 ${t.btnWhatsApp}</button>` : ""}
+            <button class="btn-ghost btn-sm" onclick="copiarParaNuevaReserva('${key}')">📋 ${t.btnCopyPin}</button>
+            <button class="btn-ghost btn-sm" style="color:#fca5a5;" onclick="revocarPin('${key}')">🗑 ${t.btnRevoke}</button>
           </div>
         </div>
       `;
