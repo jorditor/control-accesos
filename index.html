@@ -1297,7 +1297,7 @@
       const keyBtn = accBtn ? getAccesoKey(accBtn) : "";
       const planTxt = accPlan ? getHorarioCorto(accPlan) : "";
       const planHtml = planTxt ? `<span class="box-plan" title="${planTxt}">${planTxt}</span>` : "";
-      const numFuturas = accesos.filter(a => a.box === i && !(a.diasMask && a.diasMask > 0) && a.inicio > ahoraSec).length;
+      const numFuturas = accesos.filter(a => a.box === i && ((a.diasMask && a.diasMask > 0 && !isAccesoActivoAhora(a, ahoraSec, hoyBit)) || (!(a.diasMask && a.diasMask > 0) && a.inicio > ahoraSec))).length;
       const futureHtml = numFuturas > 0
         ? `<button type="button" class="box-future-btn has-future" onclick="verReservasBox(${i})">${t.futureResCount(numFuturas)}</button>`
         : `<span class="box-future-btn no-future">${t.noFutureRes}</span>`;
