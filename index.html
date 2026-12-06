@@ -136,6 +136,17 @@
       background: rgba(59, 130, 246, 0.18); border: 1px solid rgba(59, 130, 246, 0.35);
       padding: 1px 5px; border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
+    .box-future-btn {
+      font-size: 0.62rem; font-weight: 700; padding: 2px 6px; border-radius: 6px;
+      white-space: nowrap; line-height: 1.2; cursor: pointer; border: 1px solid transparent;
+    }
+    .box-future-btn.has-future {
+      color: #7dd3fc; background: rgba(56, 189, 248, 0.18); border-color: rgba(56, 189, 248, 0.45);
+    }
+    .box-future-btn.no-future {
+      color: var(--muted); background: rgba(148, 163, 184, 0.10); border-color: rgba(148, 163, 184, 0.22);
+      font-weight: 600; cursor: default;
+    }
     .box-info {
       min-width: 0; overflow: hidden;
       background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(51, 65, 85, 0.7);
@@ -391,7 +402,7 @@
   </section>
 
   <!-- 3. CODIS I CLAUERS ACTIUS -->
-  <section class="card">
+  <section id="activePinsCard" class="card">
     <div class="card-title">
       <span data-i18n="activePinsTitle">Reserves i clauers actius</span>
       <div style="display:flex; gap:6px;">
@@ -489,6 +500,7 @@
       typePin: "🔑 PIN", typeFob: "🏷️ Clauer",
       keyfobBadge: "Clauer / Fix", weeklyBadge: "Setmanal", planFixed: "Fix",
       noActivityBox: "Sense assignar", insideLabel: "🟢 DINS",
+      futureResCount: (n) => n === 1 ? "📅 1 futura" : `📅 ${n} futures`, noFutureRes: "Sense reserves",
       rfidDetected: (id) => `🏷️ Clauer detectat: ${id}`,
       activePinsTitle: "Reserves i clauers actius", btnForceSync: "↻ Reenviar",
       filterAll: "Tots", filterGym: "🏋️ Gim", filterMain: "🚪 Entrada",
@@ -543,6 +555,7 @@
       typePin: "🔑 PIN", typeFob: "🏷️ Llavero",
       keyfobBadge: "Llavero / Fijo", weeklyBadge: "Semanal", planFixed: "Fijo",
       noActivityBox: "Sin asignar", insideLabel: "🟢 DENTRO",
+      futureResCount: (n) => n === 1 ? "📅 1 futura" : `📅 ${n} futuras`, noFutureRes: "Sin reservas",
       rfidDetected: (id) => `🏷️ Llavero detectado: ${id}`,
       activePinsTitle: "Reservas y llaveros activos", btnForceSync: "↻ Reenviar",
       filterAll: "Todos", filterGym: "🏋️ Gim", filterMain: "🚪 Entrada",
@@ -688,6 +701,13 @@
   function setPinFilter(val) {
     activePinFilter = val;
     renderPins();
+  }
+
+  function verReservasBox(boxNum) {
+    activePinFilter = boxNum;
+    renderPins();
+    const card = document.getElementById("activePinsCard");
+    if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   function setLogTab(tab) {
@@ -1277,6 +1297,10 @@
       const keyBtn = accBtn ? getAccesoKey(accBtn) : "";
       const planTxt = accPlan ? getHorarioCorto(accPlan) : "";
       const planHtml = planTxt ? `<span class="box-plan" title="${planTxt}">${planTxt}</span>` : "";
+      const numFuturas = accesos.filter(a => a.box === i && !(a.diasMask && a.diasMask > 0) && a.inicio > ahoraSec).length;
+      const futureHtml = numFuturas > 0
+        ? `<button type="button" class="box-future-btn has-future" onclick="verReservasBox(${i})">${t.futureResCount(numFuturas)}</button>`
+        : `<span class="box-future-btn no-future">${t.noFutureRes}</span>`;
 
       let st = null;
       if (accDentro) {
@@ -1313,7 +1337,7 @@
         <div class="box-head">
           <div class="box-title-wrap">
             <span>${tituloCard}</span>
-            ${planHtml}
+            ${futureHtml}
           </div>
           <span class="badge ${badgeClass}">${badgeText}</span>
         </div>
