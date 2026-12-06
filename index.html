@@ -1270,7 +1270,10 @@
 
       const accDentro = accesos.find(a => a.box === i && a.dentro);
       const accActivo = accesos.find(a => a.box === i && isAccesoActivoAhora(a, ahoraSec, hoyBit));
+      const accProximo = accesos.find(a => a.box === i && ((a.diasMask && a.diasMask > 0) || a.fin >= ahoraSec));
       const accPlan = accDentro || accActivo;
+      const accBtn = accDentro || accActivo || accProximo;
+      const keyBtn = accBtn ? getAccesoKey(accBtn) : "";
       const planTxt = accPlan ? getHorarioCorto(accPlan) : "";
       const planHtml = planTxt ? `<span class="box-plan" title="${planTxt}">${planTxt}</span>` : "";
 
@@ -1319,6 +1322,10 @@
           <button class="${locked ? "btn-warning" : "btn-ghost"} btn-sm" onclick="toggleBoxLock(${i})">
             ${locked ? "🔓 " + t.unlockBox : "🔒 " + t.lockBox}
           </button>
+        </div>
+        <div class="box-actions">
+          <button class="btn-wa btn-sm" ${keyBtn ? `onclick="enviarWhatsApp('${keyBtn}')"` : 'disabled style="opacity:0.35; cursor:not-allowed;"'}>📲 WA</button>
+          <button class="btn-ghost btn-sm" ${keyBtn ? `onclick="copiarParaNuevaReserva('${keyBtn}')"` : 'disabled style="opacity:0.35; cursor:not-allowed;"'}>📋 PIN</button>
         </div>
       `;
       grid.appendChild(div);
