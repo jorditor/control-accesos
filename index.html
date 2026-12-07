@@ -160,6 +160,19 @@
     .box-info-times { display: flex; justify-content: space-between; gap: 4px; font-variant-numeric: tabular-nums; font-size: 0.73rem; }
     .time-in { color: #6ee7b7; font-weight: 600; white-space: nowrap; }
     .time-out { color: #7dd3fc; font-weight: 600; white-space: nowrap; }
+    .box-info-today {
+      display: flex; align-items: center; justify-content: space-between; gap: 4px;
+      font-size: 0.69rem; font-weight: 600; color: #fde68a;
+      border-top: 1px solid rgba(51, 65, 85, 0.55); padding-top: 4px; margin-top: 1px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+    }
+    .box-info-today.solo {
+      border-top: none; padding-top: 0; margin-top: 0; justify-content: center;
+    }
+    .box-info-today-sub {
+      font-size: 0.68rem; color: var(--muted); text-align: center;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
     .box-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
 
     .main-door-card {
@@ -500,7 +513,7 @@
       typePin: "🔑 PIN", typeFob: "🏷️ Clauer",
       keyfobBadge: "Clauer / Fix", weeklyBadge: "Setmanal", planFixed: "Fix",
       noActivityBox: "Sense assignar", insideLabel: "🟢 DINS",
-      futureResCount: (n) => n === 1 ? "📅 1 futura" : `📅 ${n} futures`, noFutureRes: "Sense reserves",
+      futureResCount: (n) => n === 1 ? "📅 1 futura" : `📅 ${n} futures`, noFutureRes: "Sense reserves", todayLabel: "Avui",
       rfidDetected: (id) => `🏷️ Clauer detectat: ${id}`,
       activePinsTitle: "Reserves i clauers actius", btnForceSync: "↻ Reenviar",
       filterAll: "Tots", filterGym: "🏋️ Gim", filterMain: "🚪 Entrada",
@@ -555,7 +568,7 @@
       typePin: "🔑 PIN", typeFob: "🏷️ Llavero",
       keyfobBadge: "Llavero / Fijo", weeklyBadge: "Semanal", planFixed: "Fijo",
       noActivityBox: "Sin asignar", insideLabel: "🟢 DENTRO",
-      futureResCount: (n) => n === 1 ? "📅 1 futura" : `📅 ${n} futuras`, noFutureRes: "Sin reservas",
+      futureResCount: (n) => n === 1 ? "📅 1 futura" : `📅 ${n} futuras`, noFutureRes: "Sin reservas", todayLabel: "Hoy",
       rfidDetected: (id) => `🏷️ Llavero detectado: ${id}`,
       activePinsTitle: "Reservas y llaveros activos", btnForceSync: "↻ Reenviar",
       filterAll: "Todos", filterGym: "🏋️ Gim", filterMain: "🚪 Entrada",
@@ -897,7 +910,10 @@
 
   function procesarEventoESP32(ev) {
     const ahoraSec = Math.floor(Date.now() / 1000);
-    const hoyBit = 1 << (new Date().getDay());
+    const hoyDate = new Date();
+    const hoyBit = 1 << hoyDate.getDay();
+    const hoyIniSec = Math.floor(new Date(hoyDate.getFullYear(), hoyDate.getMonth(), hoyDate.getDate(), 0, 0, 0).getTime() / 1000);
+    const hoyFinSec = hoyIniSec + 86399;
     const hora = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     const horaFull = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     const fechaCorta = new Date().toLocaleDateString(lang === "ca" ? "ca-ES" : "es-ES", { day: "2-digit", month: "2-digit" });
@@ -1321,6 +1337,26 @@
       const openBtnClass = ocupado ? "btn-occupied" : "btn-primary";
       const tituloCard = i === 6 ? t.gymName : `Box ${i}`;
 
+      const reservasHoy = accesos.filter(a => {
+        if (a.box !== i) return false;
+        if (a.diasMask && a.diasMask > 0) return (a.diasMask & hoyBit) !== 0;
+        if ((a.fin - a.inicio) > 365 * 86400) return true;
+        return a.inicio <= hoyFinSec && a.fin >= ahoraSec;
+      }).sort((a, b) => {
+        const aAct = isAccesoActivoAhora(a, ahoraSec, hoyBit) ? 0 : 1;
+        const bAct = isAccesoActivoAhora(b, ahoraSec, hoyBit) ? 0 : 1;
+        if (aAct !== bAct) return aAct - bAct;
+        return a.inicio - b.inicio;
+      });
+
+      let todayLineHtml = "";
+      if (reservasHoy.length > 0) {
+        const primeraHoy = reservasHoy[0];
+        const horarioHoy = (primeraHoy.diasMask && primeraHoy.diasMask > 0) ? "24h" : getHorarioCorto(primeraHoy);
+        const extraHoy = reservasHoy.length > 1 ? ` (+${reservasHoy.length - 1})` : "";
+        todayLineHtml = `<div class="box-info-today" onclick="verReservasBox(${i})" title="${t.todayLabel}: ${horarioHoy}${extraHoy}"><span>🕒 ${t.todayLabel}: ${horarioHoy}${extraHoy}</span></div>`;
+      }
+
       let infoHtml = `<div style="text-align:center; opacity:0.65;">${t.noActivityBox}</div>`;
       if (st && st.pin) {
         const nomTxt = st.nombre ? ` · ${st.nombre}` : "";
@@ -1330,6 +1366,16 @@
             <span class="time-in">🟢 E: ${st.entrada || "—"}</span>
             <span class="time-out">🔵 S: ${st.salida || "—"}</span>
           </div>
+          ${todayLineHtml}
+        `;
+      } else if (reservasHoy.length > 0) {
+        const primeraHoy = reservasHoy[0];
+        const horarioHoy = (primeraHoy.diasMask && primeraHoy.diasMask > 0) ? "24h" : getHorarioCorto(primeraHoy);
+        const extraHoy = reservasHoy.length > 1 ? ` (+${reservasHoy.length - 1})` : "";
+        const nomHoy = primeraHoy.nota ? `${primeraHoy.nota} (${primeraHoy.pin})` : `PIN ${primeraHoy.pin}`;
+        infoHtml = `
+          <div class="box-info-today solo" onclick="verReservasBox(${i})"><span>🕒 ${t.todayLabel}: ${horarioHoy}${extraHoy}</span></div>
+          <div class="box-info-today-sub">${nomHoy}</div>
         `;
       }
 
