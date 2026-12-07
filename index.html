@@ -83,6 +83,8 @@
     .btn-warning { background: var(--warning); color: #451a03; }
     .btn-ghost { background: var(--card-alt); color: var(--text); border: 1px solid var(--border); }
     .btn-wa { background: var(--whatsapp); color: #052e16; font-weight: 700; }
+    .btn-exit { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.45); font-weight: 700; }
+    .btn-exit.urgent { background: rgba(239, 68, 68, 0.25); color: #fecaca; border-color: rgba(239, 68, 68, 0.65); }
     .btn-sm { padding: 9px 8px; font-size: 0.8rem; border-radius: 8px; }
 
     .form-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-bottom: 10px; }
@@ -528,6 +530,12 @@
       weeklyText: (daysStr) => `Cada setmana: ${daysStr}`,
       permanentText: "Accés permanent",
       btnWhatsApp: "WhatsApp", btnCopyPin: "Copiar PIN", btnRevoke: "Revocar",
+      btnForceExit: "🔵 Marcar salida",
+      confirmForceExit: (nom, dest) => `¿Quieres marcar la salida manual de ${nom} en ${dest}?`,
+      toastForceExit: (dest) => `🔵 Salida manual registrada (${dest})`,
+      btnForceExit: "🔵 Marcar sortida",
+      confirmForceExit: (nom, dest) => `Vols marcar la sortida manual de ${nom} a ${dest}?`,
+      toastForceExit: (dest) => `🔵 Sortida manual registrada (${dest})`,
       toastCopied: (pin) => `📋 PIN ${pin} copiat: tria el nou dia i hora`,
       toastSent: "Ordre enviada al controlador",
       toastSynced: "Guardat i enviat (sincronització automàtica)",
@@ -1214,6 +1222,59 @@
     publishCmd({ cmd: "bloquear_box", box, estado: boxBloqueado[box] });
   }
 
+  function forzarSalidaBox(boxNum) {
+    const acc = accesos.find(a => a.box === boxNum && a.dentro);
+    const bs = boxStats[boxNum];
+    if (!acc && !(bs && bs.dentro)) return;
+
+    const pinStr = acc ? String(acc.pin) : String(bs.pin || "");
+    const nombreBase = (acc && acc.nota) ? acc.nota : ((bs && bs.nombre) ? bs.nombre : `PIN ${pinStr}`);
+    const destNom = getDestinoNombre(boxNum);
+
+    if (!confirm(I18N[lang].confirmForceExit(nombreBase, destNom))) return;
+
+    const ahoraSec = Math.floor(Date.now() / 1000);
+    const hora = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const fechaCorta = new Date().toLocaleDateString(lang === "ca" ? "ca-ES" : "es-ES", { day: "2-digit", month: "2-digit" });
+    let estanciaTxt = "";
+
+    if (acc) {
+      if (acc.tsEntrada && ahoraSec > acc.tsEntrada) {
+        estanciaTxt = formatearDuracion(ahoraSec - acc.tsEntrada);
+      }
+      acc.dentro = false;
+      acc.horaSalida = hora;
+      acc.tsEntrada = 0;
+    }
+
+    const prev = boxStats[boxNum] || {};
+    boxStats[boxNum] = {
+      pin: pinStr || prev.pin || "",
+      nombre: (acc && acc.nota) ? acc.nota : (prev.nombre || ""),
+      entrada: prev.entrada || (acc && acc.horaEntrada) || "—",
+      salida: hora,
+      dentro: false
+    };
+    localStorage.setItem("pwa_box_stats", JSON.stringify(boxStats));
+
+    ioLogs.unshift({
+      tipo: "salida",
+      nombre: `${nombreBase} (Manual)`,
+      pin: pinStr,
+      box: boxNum,
+      hora: `${fechaCorta} ${hora}`,
+      estancia: estanciaTxt
+    });
+    if (ioLogs.length > 40) ioLogs.pop();
+    localStorage.setItem("pwa_io_logs", JSON.stringify(ioLogs));
+
+    saveState();
+    renderPins();
+    renderIOLogs();
+    syncListaConESP32();
+    showToast(I18N[lang].toastForceExit(destNom));
+  }
+
   function actualizarSelectorBoxes() {
     const t = I18N[lang];
     const sel = document.getElementById("selBox");
@@ -1405,6 +1466,7 @@
           <button class="btn-wa btn-sm" ${keyBtn ? `onclick="enviarWhatsApp('${keyBtn}')"` : 'disabled style="opacity:0.35; cursor:not-allowed;"'}>${WA_SVG} WA</button>
           <button class="btn-ghost btn-sm" ${keyBtn ? `onclick="copiarParaNuevaReserva('${keyBtn}')"` : 'disabled style="opacity:0.35; cursor:not-allowed;"'}>📋 PIN</button>
         </div>
+        ${usuarioDentro ? `<button class="btn-exit ${tiempoExcedido ? "urgent" : ""} btn-sm" style="width:100%;" onclick="forzarSalidaBox(${i})">${t.btnForceExit}</button>` : ""}
       `;
       grid.appendChild(div);
     }
