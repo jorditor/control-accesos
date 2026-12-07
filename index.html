@@ -530,9 +530,6 @@
       weeklyText: (daysStr) => `Cada setmana: ${daysStr}`,
       permanentText: "Accés permanent",
       btnWhatsApp: "WhatsApp", btnCopyPin: "Copiar PIN", btnRevoke: "Revocar",
-      btnForceExit: "🔵 Marcar salida",
-      confirmForceExit: (nom, dest) => `¿Quieres marcar la salida manual de ${nom} en ${dest}?`,
-      toastForceExit: (dest) => `🔵 Salida manual registrada (${dest})`,
       btnForceExit: "🔵 Marcar sortida",
       confirmForceExit: (nom, dest) => `Vols marcar la sortida manual de ${nom} a ${dest}?`,
       toastForceExit: (dest) => `🔵 Sortida manual registrada (${dest})`,
@@ -591,6 +588,9 @@
       weeklyText: (daysStr) => `Cada semana: ${daysStr}`,
       permanentText: "Acceso permanente",
       btnWhatsApp: "WhatsApp", btnCopyPin: "Copiar PIN", btnRevoke: "Revocar",
+      btnForceExit: "🔵 Marcar salida",
+      confirmForceExit: (nom, dest) => `¿Quieres marcar la salida manual de ${nom} en ${dest}?`,
+      toastForceExit: (dest) => `🔵 Salida manual registrada (${dest})`,
       toastCopied: (pin) => `📋 PIN ${pin} copiado: elige el nuevo día y hora`,
       toastSent: "Orden enviada al controlador",
       toastSynced: "Guardado y enviado (sincronización automática)",
@@ -1395,7 +1395,7 @@
         accDentro &&
         !(accDentro.diasMask && accDentro.diasMask > 0) &&
         (accDentro.fin - accDentro.inicio) <= 365 * 86400 &&
-        ahoraSec > (accDentro.fin + 600)
+        ahoraSec > accDentro.fin
       );
       const div = document.createElement("div");
       div.className = "box-item" + (locked ? " locked" : (tiempoExcedido ? " overtime" : (usuarioDentro ? " inside" : (ocupado ? " occupied" : ""))));
@@ -1466,7 +1466,7 @@
           <button class="btn-wa btn-sm" ${keyBtn ? `onclick="enviarWhatsApp('${keyBtn}')"` : 'disabled style="opacity:0.35; cursor:not-allowed;"'}>${WA_SVG} WA</button>
           <button class="btn-ghost btn-sm" ${keyBtn ? `onclick="copiarParaNuevaReserva('${keyBtn}')"` : 'disabled style="opacity:0.35; cursor:not-allowed;"'}>📋 PIN</button>
         </div>
-        ${usuarioDentro ? `<button class="btn-exit ${tiempoExcedido ? "urgent" : ""} btn-sm" style="width:100%;" onclick="forzarSalidaBox(${i})">${t.btnForceExit}</button>` : ""}
+        ${tiempoExcedido ? `<button class="btn-exit urgent btn-sm" style="width:100%;" onclick="forzarSalidaBox(${i})">${t.btnForceExit}</button>` : ""}
       `;
       grid.appendChild(div);
     }
