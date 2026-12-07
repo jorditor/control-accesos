@@ -910,10 +910,7 @@
 
   function procesarEventoESP32(ev) {
     const ahoraSec = Math.floor(Date.now() / 1000);
-    const hoyDate = new Date();
-    const hoyBit = 1 << hoyDate.getDay();
-    const hoyIniSec = Math.floor(new Date(hoyDate.getFullYear(), hoyDate.getMonth(), hoyDate.getDate(), 0, 0, 0).getTime() / 1000);
-    const hoyFinSec = hoyIniSec + 86399;
+    const hoyBit = 1 << (new Date().getDay());
     const hora = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     const horaFull = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     const fechaCorta = new Date().toLocaleDateString(lang === "ca" ? "ca-ES" : "es-ES", { day: "2-digit", month: "2-digit" });
@@ -1290,7 +1287,10 @@
   function renderSecurity() {
     const t = I18N[lang];
     const ahoraSec = Math.floor(Date.now() / 1000);
-    const hoyBit = 1 << (new Date().getDay());
+    const hoyDate = new Date();
+    const hoyBit = 1 << hoyDate.getDay();
+    const hoyIniSec = Math.floor(new Date(hoyDate.getFullYear(), hoyDate.getMonth(), hoyDate.getDate(), 0, 0, 0).getTime() / 1000);
+    const hoyFinSec = hoyIniSec + 86399;
 
     const sysBadge = document.getElementById("sysLockBadge");
     const btnSys = document.getElementById("btnSysLock");
