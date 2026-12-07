@@ -128,6 +128,7 @@
     .box-item.occupied { border-color: var(--warning); background: rgba(245, 158, 11, 0.12); }
     .box-item.inside { border-color: var(--success); background: rgba(16, 185, 129, 0.14); }
     .box-item.locked { border-color: var(--danger); background: rgba(239, 68, 68, 0.12); }
+    .box-item.overtime { border-color: var(--danger); box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.45); background: rgba(239, 68, 68, 0.14); }
     .box-head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 0.9rem; gap: 4px; }
     .box-title-wrap { display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; }
     .box-title-wrap > span:first-child { white-space: nowrap; }
@@ -505,7 +506,7 @@
       sysActive: "SISTEMA ACTIU", sysLocked: "SISTEMA BLOQUEJAT",
       btnOpenMain: "🚪 Obrir Porta Principal", btnLockAll: "🔒 Bloquejar TOT", btnUnlockAll: "🔓 Desbloquejar TOT",
       openBox: "Obrir", lockBox: "Bloquejar", unlockBox: "Activar",
-      boxFree: "LLIURE", boxBusy: "FORA", boxInside: "DINS",
+      boxFree: "LLIURE", boxBusy: "FORA", boxInside: "DINS", boxOvertime: "⚠️ EXCEDIT",
       selFree: "🟢 Lliure ara", selBusy: "🟠 Ocupat ara", gymName: "🏋️ Gimnàs",
       selMainOnly: "🚪 Només Porta Principal (PIN / Clauer)", mainDoorTag: "🚪 Porta Principal",
       mainDoorCount: (n) => n === 1 ? "1 autoritzat" : `${n} autoritzats`,
@@ -560,7 +561,7 @@
       sysActive: "SISTEMA ACTIVO", sysLocked: "SISTEMA BLOQUEADO",
       btnOpenMain: "🚪 Abrir Puerta Principal", btnLockAll: "🔒 Bloquear TODO", btnUnlockAll: "🔓 Desbloquear TODO",
       openBox: "Abrir", lockBox: "Bloquear", unlockBox: "Activar",
-      boxFree: "LIBRE", boxBusy: "FUERA", boxInside: "DENTRO",
+      boxFree: "LIBRE", boxBusy: "FUERA", boxInside: "DENTRO", boxOvertime: "⚠️ EXCEDIDO",
       selFree: "🟢 Libre ahora", selBusy: "🟠 Ocupado ahora", gymName: "🏋️ Gimnasio",
       selMainOnly: "🚪 Solo Puerta Principal (PIN / Llavero)", mainDoorTag: "🚪 Puerta Principal",
       mainDoorCount: (n) => n === 1 ? "1 autorizado" : `${n} autorizados`,
@@ -1329,11 +1330,17 @@
       }
 
       const usuarioDentro = Boolean(st && st.dentro);
+      const tiempoExcedido = Boolean(
+        accDentro &&
+        !(accDentro.diasMask && accDentro.diasMask > 0) &&
+        (accDentro.fin - accDentro.inicio) <= 365 * 86400 &&
+        ahoraSec > (accDentro.fin + 600)
+      );
       const div = document.createElement("div");
-      div.className = "box-item" + (locked ? " locked" : (usuarioDentro ? " inside" : (ocupado ? " occupied" : "")));
+      div.className = "box-item" + (locked ? " locked" : (tiempoExcedido ? " overtime" : (usuarioDentro ? " inside" : (ocupado ? " occupied" : ""))));
 
-      const badgeClass = locked ? "badge-lock" : (usuarioDentro ? "badge-ok" : (ocupado ? "badge-pend" : "badge-ok"));
-      const badgeText = locked ? "LOCK" : (usuarioDentro ? t.boxInside : (ocupado ? t.boxBusy : t.boxFree));
+      const badgeClass = locked ? "badge-lock" : (tiempoExcedido ? "badge-lock" : (usuarioDentro ? "badge-ok" : (ocupado ? "badge-pend" : "badge-ok")));
+      const badgeText = locked ? "LOCK" : (tiempoExcedido ? t.boxOvertime : (usuarioDentro ? t.boxInside : (ocupado ? t.boxBusy : t.boxFree)));
       const openBtnClass = ocupado ? "btn-occupied" : "btn-primary";
       const tituloCard = i === 6 ? t.gymName : `Box ${i}`;
 
