@@ -157,7 +157,7 @@
     }
     .box-future-btn.no-future {
       color: var(--muted); background: rgba(148, 163, 184, 0.10); border-color: rgba(148, 163, 184, 0.22);
-      font-weight: 600; cursor: default;
+      font-weight: 600; cursor: pointer;
     }
     .box-info {
       min-width: 0; overflow: hidden;
@@ -1588,7 +1588,7 @@
       const numFuturas = accesos.filter(a => a.box === i && ((a.diasMask && a.diasMask > 0 && !isAccesoActivoAhora(a, ahoraSec, hoyBit)) || (!(a.diasMask && a.diasMask > 0) && a.inicio > ahoraSec))).length;
       const futureHtml = numFuturas > 0
         ? `<button type="button" class="box-future-btn has-future" onclick="verReservasBox(${i})">${t.futureResCount(numFuturas)}</button>`
-        : `<span class="box-future-btn no-future">${t.noFutureRes}</span>`;
+        : `<button type="button" class="box-future-btn no-future" onclick="verReservasBox(${i})">${t.noFutureRes}</button>`;
 
       let st = null;
       if (accDentro) {
