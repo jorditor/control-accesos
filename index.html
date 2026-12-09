@@ -377,11 +377,14 @@
       <div id="timeRangeRow" class="form-row" style="margin-bottom:0;">
         <div>
           <label data-i18n="startTimeLabel">Hora inici</label>
-          <input id="inpStartTime" type="time" />
+          <input id="inpStartTime" type="time" oninput="updateNextDayHint()" onchange="updateNextDayHint()" />
         </div>
         <div>
-          <label data-i18n="endTimeLabel">Hora fi</label>
-          <input id="inpEndTime" type="time" />
+          <label style="display:flex; align-items:center; justify-content:space-between; gap:4px;">
+            <span data-i18n="endTimeLabel">Hora fi</span>
+            <span id="nextDayHint" class="badge badge-week" style="display:none;"></span>
+          </label>
+          <input id="inpEndTime" type="time" oninput="updateNextDayHint()" onchange="updateNextDayHint()" />
         </div>
       </div>
     </div>
@@ -518,7 +521,8 @@
       startTimeLabel: "Hora inici", endTimeLabel: "Hora fi",
       pickDaysLabel: "Selecciona els dies autoritzats (24 h cada dia):",
       errNoDays: "Selecciona almenys un dia de la setmana",
-      errBadTime: "L'hora de fi ha de ser posterior a la d'inici",
+      errBadTime: "Revisa la data i les hores (inici i fi no poden ser iguals)",
+      nextDayBadge: "🌙 +1 dia",
       errOverlapBlock: (d, nom, horari) => `⛔ Conflicte a ${d}: ja està reservat per ${nom} (${horari}). No es pot guardar.`,
       errPinOverlapBlock: (pin, d, nom, horari) => `⛔ Conflicte de PIN (${pin}): ja està assignat a ${d} (${nom}, ${horari}) en un horari coincident. Canvia el PIN o l'horari.`,
       errMaxAccesos: "⛔ Límit màxim assolit (50/50). Revoca alguna reserva o clauer abans de crear-ne un de nou.",
@@ -584,7 +588,8 @@
       startTimeLabel: "Hora inicio", endTimeLabel: "Hora fin",
       pickDaysLabel: "Selecciona los días autorizados (24 h cada día):",
       errNoDays: "Selecciona al menos un día de la semana",
-      errBadTime: "La hora de fin debe ser posterior a la de inicio",
+      errBadTime: "Revisa la fecha y las horas (inicio y fin no pueden ser iguales)",
+      nextDayBadge: "🌙 +1 día",
       errOverlapBlock: (d, nom, horari) => `⛔ Conflicto en ${d}: ya está reservado por ${nom} (${horari}). No se puede guardar.`,
       errPinOverlapBlock: (pin, d, nom, horari) => `⛔ Conflicto de PIN (${pin}): ya está asignado a ${d} (${nom}, ${horari}) en un horario coincidente. Cambia el PIN o el horario.`,
       errMaxAccesos: "⛔ Límite máximo alcanzado (50/50). Revoca alguna reserva o llavero antes de crear uno nuevo.",
@@ -668,6 +673,20 @@
 
   function isPin4(pin) { return /^\d{4}$/.test(String(pin || "").trim()); }
 
+  function updateNextDayHint() {
+    const hint = document.getElementById("nextDayHint");
+    if (!hint) return;
+    const full = document.getElementById("chkFullDay").checked;
+    const t1 = document.getElementById("inpStartTime").value;
+    const t2 = document.getElementById("inpEndTime").value;
+    if (!full && t1 && t2 && t2 < t1) {
+      hint.textContent = I18N[lang].nextDayBadge;
+      hint.style.display = "inline-block";
+    } else {
+      hint.style.display = "none";
+    }
+  }
+
   function initCalendarDefaults() {
     const now = new Date();
     const yyyy = now.getFullYear();
@@ -678,22 +697,25 @@
     const h1 = String(now.getHours()).padStart(2, "0");
     const m1 = String(now.getMinutes()).padStart(2, "0");
     const endDate = new Date(now.getTime() + 2 * 3600 * 1000);
-    const h2 = endDate.getDate() !== now.getDate() ? "23" : String(endDate.getHours()).padStart(2, "0");
-    const m2 = endDate.getDate() !== now.getDate() ? "59" : String(endDate.getMinutes()).padStart(2, "0");
+    const h2 = String(endDate.getHours()).padStart(2, "0");
+    const m2 = String(endDate.getMinutes()).padStart(2, "0");
 
     document.getElementById("inpStartTime").value = `${h1}:${m1}`;
     document.getElementById("inpEndTime").value = `${h2}:${m2}`;
+    updateNextDayHint();
   }
 
   function onModeChange() {
     const mode = document.getElementById("selMode").value;
     document.getElementById("calendarBox").style.display = mode === "date" ? "block" : "none";
     document.getElementById("daysPicker").classList.toggle("show", mode === "weekly");
+    updateNextDayHint();
   }
 
   function onFullDayChange() {
     const full = document.getElementById("chkFullDay").checked;
     document.getElementById("timeRangeRow").style.display = full ? "none" : "grid";
+    updateNextDayHint();
   }
 
   function getDestinoNombre(boxNum) {
@@ -719,11 +741,14 @@
     const d1 = new Date(inicioSec * 1000);
     const d2 = new Date(finSec * 1000);
     const loc = lang === "ca" ? "ca-ES" : "es-ES";
-    const dia = d1.toLocaleDateString(loc, { day: "2-digit", month: "2-digit" });
+    const dia1 = d1.toLocaleDateString(loc, { day: "2-digit", month: "2-digit" });
+    const dia2 = d2.toLocaleDateString(loc, { day: "2-digit", month: "2-digit" });
     const h1 = d1.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" });
     const h2 = d2.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" });
-    if (h1 === "00:00" && h2 === "23:59") return `${dia} (24h)`;
-    return `${dia} · ${h1}–${h2}`;
+    const mismoDia = d1.getFullYear() === d2.getFullYear() && d1.getMonth() === d2.getMonth() && d1.getDate() === d2.getDate();
+    if (mismoDia && h1 === "00:00" && h2 === "23:59") return `${dia1} (24h)`;
+    if (!mismoDia) return `${dia1} ${h1} – ${dia2} ${h2}`;
+    return `${dia1} · ${h1}–${h2}`;
   }
 
   function getHorarioCorto(acc) {
@@ -734,7 +759,9 @@
     const d2 = new Date(acc.fin * 1000);
     const h1 = d1.toTimeString().slice(0, 5);
     const h2 = d2.toTimeString().slice(0, 5);
-    if (h1 === "00:00" && h2 === "23:59") return "24h";
+    const mismoDia = d1.getFullYear() === d2.getFullYear() && d1.getMonth() === d2.getMonth() && d1.getDate() === d2.getDate();
+    if (mismoDia && h1 === "00:00" && h2 === "23:59") return "24h";
+    if (!mismoDia) return `${h1}-${h2} (+1d)`;
     return `${h1}-${h2}`;
   }
 
@@ -1173,11 +1200,12 @@
     // Fecha vs Fecha: se cruzan las franjas horarias
     if (!nSem && !eSem) return nuevo.inicio < existente.fin && nuevo.fin > existente.inicio;
 
-    // Semanal vs Fecha (en ambos sentidos)
+    // Semanal vs Fecha (en ambos sentidos, contemplando reservas nocturnas que cruzan medianoche)
     const sem = nSem ? nuevo : existente;
     const fec = nSem ? existente : nuevo;
-    const diaBit = 1 << new Date(fec.inicio * 1000).getDay();
-    return (sem.diasMask & diaBit) !== 0;
+    const diaIniBit = 1 << new Date(fec.inicio * 1000).getDay();
+    const diaFinBit = 1 << new Date(fec.fin * 1000).getDay();
+    return ((sem.diasMask & diaIniBit) !== 0) || ((sem.diasMask & diaFinBit) !== 0);
   }
 
   function haySolapeReserva(nuevo, existente, ahoraSec) {
@@ -1233,10 +1261,16 @@
       const fullDay = document.getElementById("chkFullDay").checked;
       const t1 = fullDay ? "00:00" : document.getElementById("inpStartTime").value;
       const t2 = fullDay ? "23:59" : document.getElementById("inpEndTime").value;
-      if (!dateStr || !t1 || !t2) { showToast(I18N[lang].errBadTime); return; }
+      if (!dateStr || !t1 || !t2 || (!fullDay && t2 === t1)) { showToast(I18N[lang].errBadTime); return; }
 
-      inicioSec = Math.floor(new Date(`${dateStr}T${t1}:00`).getTime() / 1000);
-      finSec = Math.floor(new Date(`${dateStr}T${t2}:59`).getTime() / 1000);
+      const startDt = new Date(`${dateStr}T${t1}:00`);
+      const endDt = new Date(`${dateStr}T${t2}:59`);
+      // Si la hora de fin es menor que la de inicio (ej. 22:00 -> 03:00), suma automáticamente +1 día
+      if (!fullDay && t2 < t1) {
+        endDt.setDate(endDt.getDate() + 1);
+      }
+      inicioSec = Math.floor(startDt.getTime() / 1000);
+      finSec = Math.floor(endDt.getTime() / 1000);
       if (isNaN(inicioSec) || isNaN(finSec) || finSec <= inicioSec) {
         showToast(I18N[lang].errBadTime);
         return;
@@ -1837,7 +1871,7 @@
       if (I18N[lang][key]) el.textContent = I18N[lang][key];
     });
     renderConnStatus();
-    renderDaysPicker(); renderSecurity(); renderPins(); renderIOLogs(); renderSyncBadge();
+    renderDaysPicker(); renderSecurity(); renderPins(); renderIOLogs(); renderSyncBadge(); updateNextDayHint();
   }
 
   function saveState() {
