@@ -555,9 +555,11 @@
       toastForceExit: (dest) => `🔵 Sortida manual registrada (${dest})`,
       toastCopied: (pin) => `📋 PIN ${pin} copiat: tria el nou dia i hora`,
       toastSent: "Ordre enviada al controlador",
-      toastSynced: "Guardat i enviat (sincronització automàtica)",
-      toastOfflinePending: "Guardat offline (s'enviarà en recuperar connexió)",
-      badgePending: "⏳ Pendent d'enviar",
+      toastSynced: "Rebut per EMQX (esperant confirmació de la centraleta)",
+      toastOfflinePending: "Guardat offline (pendent d'enviament)",
+      badgePending: "⏳ Pendent d'enviament",
+      badgeBroker: "☁️ Rebut per EMQX",
+      badgeCentralOk: "✅ Confirmat per centraleta",
       confirmRevoke: "Vols eliminar aquesta reserva immediatament?",
       waMsgDate: (destName, pin, rangoStr) =>
         `Hola! Aquí tens el teu codi d'accés per a *${destName}*:\n\n🔑 Codi teclat: *${pin}#*\n_(Marca el número seguit de # tant per ENTRAR com per SORTIR)_\n\n🚪 Aquest codi obre la *Porta Principal* i *${destName}*.\n📅 Vàlid: *${rangoStr}*.`,
@@ -619,9 +621,11 @@
       toastForceExit: (dest) => `🔵 Salida manual registrada (${dest})`,
       toastCopied: (pin) => `📋 PIN ${pin} copiado: elige el nuevo día y hora`,
       toastSent: "Orden enviada al controlador",
-      toastSynced: "Guardado y enviado (sincronización automática)",
-      toastOfflinePending: "Guardado offline (se enviará al recuperar conexión)",
-      badgePending: "⏳ Pendiente de enviar",
+      toastSynced: "Recibido por EMQX (esperando confirmación de la centralita)",
+      toastOfflinePending: "Guardado offline (pendiente de envío)",
+      badgePending: "⏳ Pendiente de envío",
+      badgeBroker: "☁️ Recibido por EMQX",
+      badgeCentralOk: "✅ Confirmado por centralita",
       confirmRevoke: "¿Quieres eliminar esta reserva inmediatamente?",
       waMsgDate: (destName, pin, rangoStr) =>
         `¡Hola! Aquí tienes tu código de acceso para *${destName}*:\n\n🔑 Código teclado: *${pin}#*\n_(Marca el número seguido de # tanto para ENTRAR como para SALIR)_\n\n🚪 Este código abre la *Puerta Principal* y *${destName}*.\n📅 Válido: *${rangoStr}*.`,
@@ -821,8 +825,18 @@
   function renderSyncBadge() {
     const badge = document.getElementById("pendingBadge");
     if (!badge) return;
+    const t = I18N[lang];
     if (syncPendiente) {
-      badge.textContent = I18N[lang].badgePending;
+      badge.textContent = t.badgePending;
+      badge.className = "badge badge-pend";
+      badge.style.display = "inline-block";
+    } else if (stateUpdatedAt > 0 && espSyncTs < stateUpdatedAt) {
+      badge.textContent = t.badgeBroker;
+      badge.className = "badge badge-week";
+      badge.style.display = "inline-block";
+    } else if (stateUpdatedAt > 0 && espSyncTs >= stateUpdatedAt) {
+      badge.textContent = t.badgeCentralOk;
+      badge.className = "badge badge-ok";
       badge.style.display = "inline-block";
     } else {
       badge.style.display = "none";
@@ -932,6 +946,7 @@
       espSyncTs = rTs;
       localStorage.setItem("pwa_esp_sync_ts", String(espSyncTs));
     }
+    renderSyncBadge();
 
     // Si el ESP32 está atrasado (estaba apagado), NO pisar los cambios nuevos de la web
     if (stateUpdatedAt > 0 && espSyncTs < stateUpdatedAt) return;
@@ -1112,7 +1127,7 @@
     else if (ev.tipo === "ack_wifi") mostrarAckESP32("Portal Wi-Fi actiu (10 min)");
     else if (ev.tipo === "online") mostrarAckESP32("Controlador connectat");
 
-    const isErr = ev.tipo.startsWith("denegado");
+    const isErr = ev.tipo.startsWith("denegado") || ev.tipo.startsWith("error");
     const isOk = ev.tipo === "entrada" || ev.tipo === "salida" || ev.tipo.includes("abre") || ev.tipo === "online" || ev.tipo.startsWith("ack_");
     const destLog = boxNum ? `(${boxNum === 6 ? "Gimnàs" : "Box " + boxNum})` : "";
     logs.unshift({ hora: horaFull, texto: `${ev.tipo} ${destLog} — ${pinStr}`, cls: isErr ? "err" : (isOk ? "ok" : "") });
@@ -1317,17 +1332,28 @@
       duracion: a.duracion || (a.fin - a.inicio), usado: true,
       diasMask: a.diasMask || 0, dentro: Boolean(a.dentro), ultMov: a.tsEntrada || 0
     }));
+    // Marca como pendiente hasta recibir PUBACK real (QoS 1) del broker EMQX
+    syncPendiente = true;
+    localStorage.setItem("pwa_sync_pending", "1");
+    renderSyncBadge();
+
     if (client && client.connected) {
-      // Buzón retenido en EMQX: el ESP32 lo recoge al instante o al volver a encenderse
-      client.publish(TOPIC_SYNC, JSON.stringify({ ts: stateUpdatedAt, lista: payloadLista }), { qos: 1, retain: true });
-      syncPendiente = false;
-      localStorage.setItem("pwa_sync_pending", "0");
-      renderSyncBadge();
-      showToast(I18N[lang].toastSynced);
+      const sentTs = stateUpdatedAt;
+      // Buzón retenido en EMQX: solo pasa a "Recibido por EMQX" cuando el broker confirma el PUBACK
+      client.publish(TOPIC_SYNC, JSON.stringify({ ts: sentTs, lista: payloadLista }), { qos: 1, retain: true }, (err) => {
+        if (!err && sentTs === stateUpdatedAt) {
+          syncPendiente = false;
+          localStorage.setItem("pwa_sync_pending", "0");
+          renderSyncBadge();
+          showToast(I18N[lang].toastSynced);
+        } else if (err) {
+          syncPendiente = true;
+          localStorage.setItem("pwa_sync_pending", "1");
+          renderSyncBadge();
+          showToast(I18N[lang].toastOfflinePending);
+        }
+      });
     } else {
-      syncPendiente = true;
-      localStorage.setItem("pwa_sync_pending", "1");
-      renderSyncBadge();
       showToast(I18N[lang].toastOfflinePending);
     }
   }
