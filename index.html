@@ -323,6 +323,7 @@
         <span id="connText" data-i18n="connecting">Connectant a EMQX...</span>
         <span id="rssiBadge" class="badge badge-ok" style="display:none;"></span>
         <span id="espAckBadge" class="badge badge-ok" style="display:none;"></span>
+        <span id="pendingBadge" class="badge badge-pend" style="display:none;"></span>
       </div>
     </div>
   </div>
@@ -541,6 +542,8 @@
       toastCopied: (pin) => `📋 PIN ${pin} copiat: tria el nou dia i hora`,
       toastSent: "Ordre enviada al controlador",
       toastSynced: "Guardat i enviat (sincronització automàtica)",
+      toastOfflinePending: "Guardat offline (s'enviarà en recuperar connexió)",
+      badgePending: "⏳ Pendent d'enviar",
       confirmRevoke: "Vols eliminar aquesta reserva immediatament?",
       waMsgDate: (destName, pin, rangoStr) =>
         `Hola! Aquí tens el teu codi d'accés per a *${destName}*:\n\n🔑 Codi teclat: *${pin}#*\n_(Marca el número seguit de # tant per ENTRAR com per SORTIR)_\n\n🚪 Aquest codi obre la *Porta Principal* i *${destName}*.\n📅 Vàlid: *${rangoStr}*.`,
@@ -599,6 +602,8 @@
       toastCopied: (pin) => `📋 PIN ${pin} copiado: elige el nuevo día y hora`,
       toastSent: "Orden enviada al controlador",
       toastSynced: "Guardado y enviado (sincronización automática)",
+      toastOfflinePending: "Guardado offline (se enviará al recuperar conexión)",
+      badgePending: "⏳ Pendiente de enviar",
       confirmRevoke: "¿Quieres eliminar esta reserva inmediatamente?",
       waMsgDate: (destName, pin, rangoStr) =>
         `¡Hola! Aquí tienes tu código de acceso para *${destName}*:\n\n🔑 Código teclado: *${pin}#*\n_(Marca el número seguido de # tanto para ENTRAR como para SALIR)_\n\n🚪 Este código abre la *Puerta Principal* y *${destName}*.\n📅 Válido: *${rangoStr}*.`,
@@ -624,6 +629,7 @@
   let cloudUpdatedAt = Number(localStorage.getItem("pwa_cloud_ts") || "0");
   let stateUpdatedAt = Number(localStorage.getItem("pwa_state_ts") || "0");
   let espSyncTs = Number(localStorage.getItem("pwa_esp_sync_ts") || "0");
+  let syncPendiente = localStorage.getItem("pwa_sync_pending") === "1";
   let activePinFilter = "all";
   let mainDoorOpen = false;
   let selectedDaysMask = 0;
@@ -792,7 +798,16 @@
     document.getElementById("lockScreen").style.display = "none";
   }
 
-  function renderSyncBadge() {}
+  function renderSyncBadge() {
+    const badge = document.getElementById("pendingBadge");
+    if (!badge) return;
+    if (syncPendiente) {
+      badge.textContent = I18N[lang].badgePending;
+      badge.style.display = "inline-block";
+    } else {
+      badge.style.display = "none";
+    }
+  }
 
   function mostrarAckESP32(detalle) {
     const hora = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -825,6 +840,7 @@
   }
 
   function aplicarEstadoNube(snapshot) {
+    if (syncPendiente) return;
     if (!snapshot || !Array.isArray(snapshot.accesos)) return;
     const remoteTs = Number(snapshot.updatedAt || 0);
     if (remoteTs <= cloudUpdatedAt) return;
@@ -913,6 +929,9 @@
       client.subscribe(TOPIC_EVENTS);
       client.subscribe(TOPIC_STATE);
       client.subscribe(TOPIC_ESP_STATE);
+      if (syncPendiente) {
+        syncListaConESP32();
+      }
     });
 
     client.on("close", () => {
@@ -1195,9 +1214,15 @@
     if (client && client.connected) {
       // Buzón retenido en EMQX: el ESP32 lo recoge al instante o al volver a encenderse
       client.publish(TOPIC_SYNC, JSON.stringify({ ts: stateUpdatedAt, lista: payloadLista }), { qos: 1, retain: true });
+      syncPendiente = false;
+      localStorage.setItem("pwa_sync_pending", "0");
+      renderSyncBadge();
       showToast(I18N[lang].toastSynced);
     } else {
-      showToast("MQTT offline");
+      syncPendiente = true;
+      localStorage.setItem("pwa_sync_pending", "1");
+      renderSyncBadge();
+      showToast(I18N[lang].toastOfflinePending);
     }
   }
 
@@ -1672,7 +1697,7 @@
       if (I18N[lang][key]) el.textContent = I18N[lang][key];
     });
     if (client && client.connected) document.getElementById("connText").textContent = I18N[lang].connected;
-    renderDaysPicker(); renderSecurity(); renderPins(); renderIOLogs();
+    renderDaysPicker(); renderSecurity(); renderPins(); renderIOLogs(); renderSyncBadge();
   }
 
   function saveState() {
