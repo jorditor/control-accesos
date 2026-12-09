@@ -1,6 +1,6 @@
 {
-  "name": "Control d'Accessos - Boxes",
-  "short_name": "Accessos",
+  "name": "A'MAS Control d'Accessos",
+  "short_name": "A'MAS Accessos",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#0f172a",
@@ -8,9 +8,16 @@
   "orientation": "portrait",
   "icons": [
     {
-      "src": "https://cdn-icons-png.flaticon.com/512/2889/2889676.png",
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }
