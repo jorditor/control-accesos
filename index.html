@@ -653,6 +653,7 @@
   let boxStats = JSON.parse(localStorage.getItem("pwa_box_stats") || "{}");
   let logs = JSON.parse(localStorage.getItem("pwa_logs") || "[]");
   let ioLogs = JSON.parse(localStorage.getItem("pwa_io_logs") || "[]");
+  let ioClearedAt = Number(localStorage.getItem("pwa_io_cleared_at") || "0");
   let cloudUpdatedAt = Number(localStorage.getItem("pwa_cloud_ts") || "0");
   let stateUpdatedAt = Number(localStorage.getItem("pwa_state_ts") || "0");
   let espSyncTs = Number(localStorage.getItem("pwa_esp_sync_ts") || "0");
@@ -924,7 +925,7 @@
     cloudUpdatedAt = Date.now();
     localStorage.setItem("pwa_cloud_ts", String(cloudUpdatedAt));
     client.publish(TOPIC_STATE, JSON.stringify({
-      updatedAt: cloudUpdatedAt, syncTs: stateUpdatedAt, accesos, sistemaBloqueado, boxBloqueado, boxStats, ioLogs: ioLogs.slice(0, 30)
+      updatedAt: cloudUpdatedAt, syncTs: stateUpdatedAt, ioClearedAt, accesos, sistemaBloqueado, boxBloqueado, boxStats, ioLogs: ioLogs.slice(0, 30)
     }), { qos: 1, retain: true });
   }
 
@@ -953,8 +954,13 @@
       boxStats = snapshot.boxStats;
       localStorage.setItem("pwa_box_stats", JSON.stringify(boxStats));
     }
+    const remoteCleared = Number(snapshot.ioClearedAt || 0);
+    if (remoteCleared > ioClearedAt) {
+      ioClearedAt = remoteCleared;
+      localStorage.setItem("pwa_io_cleared_at", String(ioClearedAt));
+    }
     if (Array.isArray(snapshot.ioLogs)) {
-      ioLogs = snapshot.ioLogs;
+      ioLogs = snapshot.ioLogs.filter(item => Number(item.ts || 0) > ioClearedAt);
       localStorage.setItem("pwa_io_logs", JSON.stringify(ioLogs));
     }
 
@@ -1117,7 +1123,7 @@
         localStorage.setItem("pwa_box_stats", JSON.stringify(boxStats));
       }
 
-      ioLogs.unshift({ tipo: ev.tipo, nombre, pin: pinStr, box: boxNum, hora: `${fechaCorta} ${hora}`, estancia: estanciaTxt });
+      ioLogs.unshift({ ts: Date.now(), tipo: ev.tipo, nombre, pin: pinStr, box: boxNum, hora: `${fechaCorta} ${hora}`, estancia: estanciaTxt });
       if (ioLogs.length > 40) ioLogs.pop();
       localStorage.setItem("pwa_io_logs", JSON.stringify(ioLogs));
 
@@ -1468,6 +1474,7 @@
     localStorage.setItem("pwa_box_stats", JSON.stringify(boxStats));
 
     ioLogs.unshift({
+      ts: Date.now(),
       tipo: "salida",
       nombre: `${nombreBase} (Manual)`,
       pin: pinStr,
@@ -1853,6 +1860,8 @@
   function clearLogs() {
     if (currentLogTab === "io") {
       ioLogs = []; boxStats = {};
+      ioClearedAt = Date.now();
+      localStorage.setItem("pwa_io_cleared_at", String(ioClearedAt));
       localStorage.setItem("pwa_io_logs", "[]");
       localStorage.setItem("pwa_box_stats", "{}");
       renderIOLogs(); renderSecurity(); publicarEstadoNube();
