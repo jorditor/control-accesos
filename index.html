@@ -953,7 +953,7 @@
       boxStats = snapshot.boxStats;
       localStorage.setItem("pwa_box_stats", JSON.stringify(boxStats));
     }
-    if (Array.isArray(snapshot.ioLogs) && snapshot.ioLogs.length > 0) {
+    if (Array.isArray(snapshot.ioLogs)) {
       ioLogs = snapshot.ioLogs;
       localStorage.setItem("pwa_io_logs", JSON.stringify(ioLogs));
     }
