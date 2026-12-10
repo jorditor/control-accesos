@@ -1,4 +1,4 @@
-const CACHE_NAME = "amas-accessos-v27";
+const CACHE_NAME = "amas-accessos-v28";
 const ASSETS = [
   "./",
   "./index.html",
