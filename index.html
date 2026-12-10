@@ -954,14 +954,21 @@
       boxStats = snapshot.boxStats;
       localStorage.setItem("pwa_box_stats", JSON.stringify(boxStats));
     }
+    const hasClearedField = typeof snapshot.ioClearedAt === "number";
     const remoteCleared = Number(snapshot.ioClearedAt || 0);
     if (remoteCleared > ioClearedAt) {
       ioClearedAt = remoteCleared;
       localStorage.setItem("pwa_io_cleared_at", String(ioClearedAt));
-    }
-    if (Array.isArray(snapshot.ioLogs)) {
-      ioLogs = snapshot.ioLogs.filter(item => Number(item.ts || 0) > ioClearedAt);
+      ioLogs = Array.isArray(snapshot.ioLogs)
+        ? snapshot.ioLogs.filter(item => Number(item.ts || 0) > ioClearedAt)
+        : [];
       localStorage.setItem("pwa_io_logs", JSON.stringify(ioLogs));
+    } else if (hasClearedField && Array.isArray(snapshot.ioLogs)) {
+      const validos = snapshot.ioLogs.filter(item => Number(item.ts || 0) > ioClearedAt);
+      if (validos.length > 0 || ioLogs.length === 0) {
+        ioLogs = validos;
+        localStorage.setItem("pwa_io_logs", JSON.stringify(ioLogs));
+      }
     }
 
     saveState();
@@ -1123,7 +1130,7 @@
         localStorage.setItem("pwa_box_stats", JSON.stringify(boxStats));
       }
 
-      ioLogs.unshift({ ts: Date.now(), tipo: ev.tipo, nombre, pin: pinStr, box: boxNum, hora: `${fechaCorta} ${hora}`, estancia: estanciaTxt });
+      ioLogs.unshift({ ts: Math.max(Date.now(), ioClearedAt + 1), tipo: ev.tipo, nombre, pin: pinStr, box: boxNum, hora: `${fechaCorta} ${hora}`, estancia: estanciaTxt });
       if (ioLogs.length > 40) ioLogs.pop();
       localStorage.setItem("pwa_io_logs", JSON.stringify(ioLogs));
 
@@ -1474,7 +1481,7 @@
     localStorage.setItem("pwa_box_stats", JSON.stringify(boxStats));
 
     ioLogs.unshift({
-      ts: Date.now(),
+      ts: Math.max(Date.now(), ioClearedAt + 1),
       tipo: "salida",
       nombre: `${nombreBase} (Manual)`,
       pin: pinStr,
